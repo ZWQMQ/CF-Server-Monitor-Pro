@@ -31,14 +31,15 @@ export const WEBSSH_MCP_TOOLS = [
   {
     name: 'webssh_exec',
     title: 'Run Shell Command over SSH',
-    description: 'Run a non-interactive shell command on a saved SSH host using its stored encrypted credential. Requires WEBSSH_ENABLED and WEBSSH_MCP_ENABLED not disabled (enabled by default) and a host saved with credentials. Returns combined stdout/stderr and exit code. Timeout 1-60s.',
+    description: 'Run a non-interactive shell command on a saved SSH host using its stored encrypted credential. Use hostId from webssh_list_hosts or serverId (the monitored server UUID, whose SSH config was saved from the server terminal dialog). Requires WEBSSH_ENABLED and WEBSSH_MCP_ENABLED not disabled (enabled by default) and a host saved with credentials. Returns combined stdout/stderr and exit code. Timeout 1-60s.',
     requiresFullScope: true,
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
     inputSchema: {
       type: 'object',
-      required: ['hostId', 'command'],
+      required: ['command'],
       properties: {
-        hostId: { type: 'integer', minimum: 1, description: 'ID from webssh_list_hosts' },
+        hostId: { type: 'integer', minimum: 1, description: 'ID from webssh_list_hosts (provide hostId or serverId)' },
+        serverId: { type: 'string', minLength: 1, description: 'Monitored server UUID whose saved SSH config should be used (alternative to hostId)' },
         command: { type: 'string', maxLength: 8192, description: 'Shell command to execute (non-interactive)' },
         timeout_ms: { type: 'integer', minimum: 1000, maximum: 60000, default: 30000 }
       }
@@ -52,7 +53,7 @@ export async function executeWebsshMcpTool(name, args = {}, { env, ctx } = {}) {
   if (!flags.mcp) throw new Error('WebSSH 的 MCP 工具已关闭（WEBSSH_MCP_ENABLED=false）');
   switch (name) {
     case 'webssh_list_hosts': {
-      const hosts = await listWebsshHosts(env.DB);
+      const hosts = (await listWebsshHosts(env.DB)).map((host) => ({ ...host, serverId: host.server_id || '' }));
       return { hosts };
     }
     case 'webssh_list_snippets': {
@@ -61,9 +62,18 @@ export async function executeWebsshMcpTool(name, args = {}, { env, ctx } = {}) {
     }
     case 'webssh_exec': {
       if (!env.SSH_SESSION) throw new Error('SSH_SESSION Durable Object 绑定未配置');
-      const hostId = Number(args.hostId);
+      let hostId = Number(args.hostId);
+      const serverId = String(args.serverId ?? '').trim();
+      if (!(Number.isInteger(hostId) && hostId > 0) && serverId) {
+        const hosts = await listWebsshHosts(env.DB);
+        const match = hosts.find((host) => String(host.server_id || '') === serverId);
+        if (!match) {
+          throw new Error('未找到该监控服务器对应的已保存 SSH 配置，请先在服务器列表的终端弹窗中保存登录信息');
+        }
+        hostId = Number(match.id);
+      }
       const command = String(args.command ?? '').trim();
-      if (!Number.isInteger(hostId) || hostId <= 0) throw new Error('hostId 无效');
+      if (!Number.isInteger(hostId) || hostId <= 0) throw new Error('hostId 或 serverId 无效');
       if (!command) throw new Error('command 不能为空');
       if (command.length > 8192) throw new Error('command 过长（最多 8192 字符）');
       const timeoutMs = Math.min(Math.max(Number(args.timeout_ms) || 30_000, 1000), 60_000);

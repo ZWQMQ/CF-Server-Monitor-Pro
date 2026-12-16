@@ -19,6 +19,7 @@
 - [x] 命令片段（`webssh_snippets`）：分类（`category`）保存 / 按分类筛选 / 列表 / 删除 / 一键发送
 - [x] SFTP 文件管理：目录浏览、下载（≤50MB，分块）、上传（≤20MB，分块）、新建目录、重命名、删除
 - [x] 连接方式：直连 TCP 或 **Cloudflare Tunnel**（`cfTunnelHost` + 可选 Zero Trust Access Service Token，WebSocket SSH 通道，16KiB 分帧）
+- [x] 闲置 10 分钟自动断开（DO 侧计时，接收任意终端输入/SFTP 操作会重置）
 - [x] MCP 工具：`webssh_list_hosts`、`webssh_list_snippets`、`webssh_exec`（需 full scope）
 - [ ] AI 运维助手（开关预留）
 - [ ] keyboard-interactive 认证、跳板机、服务端发起 rekey（暂不支持，遇到会安全断开并提示）
@@ -83,7 +84,7 @@
 | --- | --- | --- |
 | `webssh_list_hosts` | read | 列出已保存 SSH 主机（不含凭据） |
 | `webssh_list_snippets` | read | 列出命令片段 |
-| `webssh_exec` | full | 在已保存且保存了凭据的主机上执行单条非交互命令（1–60s 超时，输出上限约 200KB） |
+| `webssh_exec` | full | 在已保存且保存了凭据的主机上执行非交互命令（1–60s 超时，输出上限约 200KB）；`hostId` 或监控服务器 UUID `serverId` 二选一指定目标 |
 
 `webssh_exec` 通过 `SSH_SESSION` DO 的 `/internal/exec` 执行（Worker 内部调用，不暴露公网路由），
 返回 `{ ok, output, exitCode, error? }`；需 `WEBSSH_ENABLED` 与 `WEBSSH_MCP_ENABLED` 均未关闭（默认开启）。MCP 的执行仍受 SSRF 检查、主机指纹 TOFU、受限端口策略约束。

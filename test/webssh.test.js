@@ -222,7 +222,10 @@ test('Cloudflare Tunnel 主机配置归一化与校验', () => {
 });
 
 test('WebSSH MCP 工具定义与开关检查', async () => {
-  assert.ok(WEBSSH_MCP_TOOLS.find((tool) => tool.name === 'webssh_exec' && tool.requiresFullScope === true));
+  const execTool = WEBSSH_MCP_TOOLS.find((tool) => tool.name === 'webssh_exec' && tool.requiresFullScope === true);
+  assert.ok(execTool);
+  assert.deepEqual(execTool.inputSchema.required, ['command']);
+  assert.ok(execTool.inputSchema.properties.serverId);
   assert.ok(WEBSSH_MCP_TOOLS.find((tool) => tool.name === 'webssh_list_hosts' && tool.requiresFullScope === false));
   await assert.rejects(
     () => executeWebsshMcpTool('webssh_exec', { hostId: 1, command: 'uptime' }, { env: { WEBSSH_ENABLED: 'false' } }),

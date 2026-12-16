@@ -89,12 +89,12 @@ CF-Server-Monitor 是一个部署在 Cloudflare Workers 上的服务器监控系
 
 在保留原监控、告警、主题、REST API 与 MCP 的基础上，本项目增加了默认开启、可按需关闭的 WebSSH：
 
-- **终端**：在管理后台服务器列表每行点击 **🖥️ 终端**（位于编辑与删除之间）打开 CloudSSH 弹窗，配置该服务器的 SSH 登录信息并在弹窗内使用 xterm.js 终端（沿用本项目暗色主题）；支持 password / publickey / none 认证、PTY 与 resize；主机密钥首次信任（TOFU）后记录在 `SSH_SESSION` DO storage，指纹变化即阻断
+- **终端**：在管理后台服务器列表每行点击 **🖥️ 终端**（位于编辑与删除之间）打开 CloudSSH 弹窗，配置该服务器的 SSH 登录信息并在弹窗内使用 xterm.js 终端（沿用本项目暗色主题）；支持 password / publickey / none 认证、PTY 与 resize；主机密钥首次信任（TOFU）后记录在 `SSH_SESSION` DO storage，指纹变化即阻断；**闲置超过 10 分钟会自动断开**以释放 Durable Object 资源
 - **按服务器保存登录信息**：D1 `webssh_hosts` 通过 `server_id` 关联监控服务器（每台服务器一份 SSH 配置，重复保存会更新原记录）；支持密码 / 私钥 / none、直连 TCP 与 Cloudflare Tunnel；勾选保存时密码/私钥/Access Client Secret 以 AES-GCM 加密（密钥由 `WEBSSH_SECRET_KEY` 或 `API_SECRET` 派生），不勾选则只在连接时手动输入、不落库
-- **命令片段（支持分类）**：D1 `webssh_snippets`（含 `category` 字段）；保存时可填写分类或从已有分类选择，列表支持按分类筛选、分类标签展示、删除与一键发送到当前终端
+- **命令片段（支持分类、多行命令）**：D1 `webssh_snippets`（含 `category` 字段）；保存时可填写分类或从已有分类选择，命令输入框支持多行/换行与拖拽调整高度；列表支持按分类筛选、分类标签展示、删除与一键发送到当前终端（多行按顺序回车执行）
 - **SFTP 文件管理**：目录浏览、上传（≤20 MB，分块）、下载（≤50 MB，分块）、新建目录、重命名、删除
 - **连接方式**：直连 TCP 或 **Cloudflare Tunnel**（`cfTunnelHost` + 可选 Zero Trust Access Service Token，走 cloudflared 暴露的 WebSocket SSH 通道）
-- **MCP 工具**：在既有 `/mcp` 上新增 `webssh_list_hosts`、`webssh_list_snippets`（read scope）与 `webssh_exec`（full scope，在已保存凭据的主机上执行单条非交互命令，1–60s 超时）
+- **MCP 工具**：在既有 `/mcp` 上新增 `webssh_list_hosts`、`webssh_list_snippets`（read scope）与 `webssh_exec`（full scope，在已保存凭据的主机上执行非交互命令，1–60s 超时；可用 `hostId` 或监控服务器 UUID `serverId` 指定目标，支持直连与 Cloudflare Tunnel）
 - **SSRF/DNS 防护**：拒绝内网/保留地址与常见受限服务端口（80/443/3306 等）
 
 ### 启用 WebSSH

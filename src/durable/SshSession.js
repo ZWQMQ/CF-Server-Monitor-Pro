@@ -21,6 +21,7 @@ import { getWebsshHostWithSecret } from '../webssh/store.js';
 import { websshConfig } from '../handlers/webssh.js';
 
 const MAX_CONTROL_MESSAGE_CHARS = 64 * 1024;
+const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -129,7 +130,7 @@ export class SshSession {
       const pair = new WebSocketPair();
       const [client, server] = Object.values(pair);
       this.state.acceptWebSocket(server);
-      this.clients.set(server, { connection: null, connecting: false });
+      this.clients.set(server, { connection: null, connecting: false, idleTimer: null });
       this.sendJson(server, {
         type: 'status',
         event: 'ws_connected',
@@ -144,6 +145,7 @@ export class SshSession {
   async webSocketMessage(ws, message) {
     const ctx = this.clients.get(ws);
     if (!ctx) return;
+    this.touchIdle(ws, ctx);
 
     if (typeof message === 'string' && message.length <= MAX_CONTROL_MESSAGE_CHARS && message.startsWith('{')) {
       let parsed = null;
@@ -412,8 +414,25 @@ export class SshSession {
     }
   }
 
+  touchIdle(ws, ctx) {
+    if (ctx.idleTimer) clearTimeout(ctx.idleTimer);
+    ctx.idleTimer = setTimeout(() => this.handleIdleTimeout(ws, ctx), IDLE_TIMEOUT_MS);
+  }
+
+  handleIdleTimeout(ws, ctx) {
+    ctx.idleTimer = null;
+    const message = '已闲置超过 10 分钟，SSH 连接已自动断开';
+    if (ctx.connection) {
+      try { this.sendJson(ws, { type: 'status', event: 'idle_timeout', message }); } catch (_) {}
+      try { ctx.connection.close(); } catch (_) {}
+      ctx.connection = null;
+    }
+    try { ws.close(1000, 'idle_timeout'); } catch (_) {}
+  }
+
   webSocketClose(ws) {
     const ctx = this.clients.get(ws);
+    if (ctx?.idleTimer) clearTimeout(ctx.idleTimer);
     if (ctx?.connection) {
       try { ctx.connection.close(); } catch (_) {}
     }

@@ -179,13 +179,17 @@
         </select>
       </div>
       <form class="cloudssh-snippet-form" @submit.prevent="saveSnippet">
-        <input v-model.trim="snippetName" class="form-input" type="text" maxlength="80" placeholder="名称（可选）">
-        <input v-model.trim="snippetCategory" class="form-input cloudssh-snippet-category" type="text" maxlength="40" list="cloudsshSnippetCategories" placeholder="分类（可选）">
-        <datalist id="cloudsshSnippetCategories">
-          <option v-for="cat in snippetCategories" :key="cat" :value="cat"></option>
-        </datalist>
-        <input v-model.trim="snippetCommand" class="form-input" type="text" placeholder="命令，例如 df -h">
-        <button type="submit" class="btn btn-sm btn-green">保存片段</button>
+        <div class="cloudssh-snippet-fields">
+          <input v-model.trim="snippetName" class="form-input" type="text" maxlength="80" placeholder="名称（可选）">
+          <input v-model.trim="snippetCategory" class="form-input cloudssh-snippet-category" type="text" maxlength="40" list="cloudsshSnippetCategories" placeholder="分类（可选）">
+          <datalist id="cloudsshSnippetCategories">
+            <option v-for="cat in snippetCategories" :key="cat" :value="cat"></option>
+          </datalist>
+        </div>
+        <textarea v-model="snippetCommand" class="form-input cloudssh-snippet-command" rows="3" maxlength="8192" spellcheck="false" placeholder="命令（支持多行和换行），例如：&#10;df -h&#10;free -m"></textarea>
+        <div class="cloudssh-snippet-actions">
+          <button type="submit" class="btn btn-sm btn-green">保存片段</button>
+        </div>
       </form>
       <div v-if="!filteredSnippets.length" class="cloudssh-empty">{{ snippets.length ? '该分类暂无命令片段' : '暂无命令片段' }}</div>
       <div v-else class="cloudssh-snippet-list">
@@ -195,7 +199,7 @@
               {{ snippet.name }}
               <span v-if="snippet.category" class="cloudssh-badge is-ok">{{ snippet.category }}</span>
             </div>
-            <div class="cloudssh-row-sub">{{ snippet.command }}</div>
+            <div class="cloudssh-row-sub cloudssh-snippet-command-text">{{ snippet.command }}</div>
           </div>
           <div class="cloudssh-row-actions">
             <button type="button" class="btn btn-sm btn-green" @click="sendSnippet(snippet)">发送</button>
@@ -663,6 +667,11 @@ function handleServerMessage(msg) {
       }
     } else if (msg.message) {
       setMessage(msg.message)
+      if (msg.event === 'idle_timeout') {
+        setMessage(msg.message, 'error')
+        setConnState('offline', '已断开')
+        writeLine(`[ssh] ${msg.message}`, '33')
+      }
     }
     return
   }
@@ -913,7 +922,7 @@ async function loadSnippets() {
 }
 
 async function saveSnippet() {
-  if (!snippetCommand.value) {
+  if (!snippetCommand.value.trim()) {
     setMessage('命令不能为空', 'error')
     return
   }
@@ -937,7 +946,8 @@ function sendSnippet(snippet) {
     setMessage('终端尚未连接，无法发送命令片段', 'error')
     return
   }
-  ws.send(snippet.command + (snippet.command.endsWith('\n') ? '' : '\r'))
+  const text = String(snippet.command || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\n/g, '\r')
+  ws.send(text.endsWith('\r') ? text : text + '\r')
   setMessage(`已发送片段: ${snippet.name}`)
 }
 

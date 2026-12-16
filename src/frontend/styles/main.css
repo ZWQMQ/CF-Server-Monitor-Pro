@@ -5772,18 +5772,45 @@ body.mikus-theme .mikus-stats-mascot-img {
 
 .cloudssh-snippet-form {
     display: flex;
+    flex-direction: column;
     gap: 8px;
-    flex-wrap: wrap;
     margin-bottom: 10px;
 }
 
-.cloudssh-snippet-form .form-input {
+.cloudssh-snippet-fields {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.cloudssh-snippet-fields .form-input {
     flex: 1;
     min-width: 140px;
 }
 
-.cloudssh-snippet-form .cloudssh-snippet-category {
+.cloudssh-snippet-fields .cloudssh-snippet-category {
     flex: 0 1 160px;
+}
+
+.cloudssh-snippet-command {
+    width: 100%;
+    min-height: 72px;
+    resize: vertical;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: ui-monospace, Consolas, 'Courier New', monospace;
+}
+
+.cloudssh-snippet-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.cloudssh-snippet-command-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: ui-monospace, Consolas, 'Courier New', monospace;
 }
 
 .cloudssh-snippet-filter {
