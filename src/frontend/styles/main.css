@@ -2283,9 +2283,18 @@ body::before {
    20. Form Components
    -------------------------------------------------------------------------- */
 .settings-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 20px;
+    /* 设置分区高度差异很大：用多列瀑布流避免 CSS Grid 行内被最高卡片强制拉伸，
+       产生大块空白；同时仍然随窗口宽度在两列/单列之间自动切换。 */
+    column-count: 2;
+    column-gap: 20px;
+    column-fill: balance;
+}
+
+.settings-grid > .settings-section {
+    break-inside: avoid;
+    -webkit-column-break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 20px;
 }
 
 .settings-section {
@@ -5123,7 +5132,17 @@ body.mikus-theme .mikus-stats-mascot-img {
     }
 
     .settings-grid {
-        gap: 12px;
+        column-gap: 12px;
+    }
+
+    .settings-grid > .settings-section {
+        margin-bottom: 12px;
+    }
+}
+
+@media (max-width: 1024px) {
+    .settings-grid {
+        column-count: 1;
     }
 }
 
@@ -5362,7 +5381,7 @@ body.mikus-theme .mikus-stats-mascot-img {
     }
 
     .settings-grid {
-        grid-template-columns: 1fr;
+        column-count: 1;
     }
 
     .ping-node-grid {
