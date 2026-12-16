@@ -103,8 +103,7 @@ CF-Server-Monitor 是一个部署在 Cloudflare Workers 上的服务器监控系
 2. 部署：仓库根目录 `wrangler.toml` 已包含 `SSH_SESSION` DO 绑定与 `v2` migration；**无需配置这四个开关变量**——未设置时全部默认开启；需要关闭某个功能时，再在 Cloudflare Dashboard 或 `[vars]` 中添加对应变量并设为 `"false"`
 3. 登录管理后台，在服务器列表点击某台服务器的 **🖥️ 终端** 按钮，配置 SSH 登录信息后连接（独立的 `/ssh` 页面和 CloudSSH 标签页均已移除）
 
-> ⚠️ **GitHub Actions 部署注意**：上游 `.github/workflows/deploy.yml` 会在 CI 中重新生成 `wrangler.toml`，不会自动包含本扩展的绑定。使用该工作流部署 `main` 前，需要按
-> [docs/WEBSSH.md](docs/WEBSSH.md) 在生成模板中补上 `SSH_SESSION` 绑定与 `v2` migration；`WEBSSH_*` 变量无需配置（默认开启），需要关闭功能时再添加，否则 WebSSH 不可用。
+> **GitHub Actions 部署**：本仓库 `.github/workflows/deploy.yml` 在 CI 中会重新生成 `wrangler.toml`，模板**已包含** `SSH_SESSION` DO 绑定与 `v2` migration；`WEBSSH_*` 变量无需配置（默认开启），需要关闭功能时再添加。使用前请在仓库 Secrets 配置 `CF_ACCOUNT_ID`、`CF_API_TOKEN`、`D1_DATABASE_ID`、`API_SECRET`、`API_USER_NAME`、`CORS_ALLOWED_ORIGINS`。
 
 > 如果之前在 Cloudflare Dashboard 中手动设置过 `WEBSSH_ENABLED` / `WEBSSH_SFTP_ENABLED` / `WEBSSH_AI_ENABLED` / `WEBSSH_MCP_ENABLED=false`，请先删除这些旧变量（显式的 `false` 仍会覆盖默认开启）。
 

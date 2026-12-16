@@ -113,8 +113,8 @@ npx wrangler dev
 
 ## ⚠️ GitHub Actions 部署注意
 
-上游 `.github/workflows/deploy.yml` 在 CI 中会**重新生成** `wrangler.toml`，因此不会自动包含本扩展的 DO 绑定和开关。
-若使用该工作流部署 `main`，需要在 CI 生成的 `wrangler.toml` 模板里追加：
+本仓库的 `.github/workflows/deploy.yml` 在 CI 中会**重新生成** `wrangler.toml`，其模板已包含本扩展的 `SSH_SESSION` DO 绑定与 `v2` migration。
+若从旧版本 fork 升级，请确认 CI 生成的 `wrangler.toml` 模板里包含：
 
 ```toml
 [[durable_objects.bindings]]
