@@ -1,4 +1,4 @@
-import { buildAuthCookie, buildClearAuthCookie, buildUaCookie, buildClearUaCookie, checkAuth, simpleAuthResponse, validateCredentials, generateToken, hasAppPasswordAccess } from '../middleware/auth.js';
+import { buildAuthCookie, buildClearAuthCookie, buildUaCookie, buildClearUaCookie, checkAuth, simpleAuthResponse, validateCredentials, generateToken, hasAppPasswordAccess, generateGuestToken, validateGuestCredentials, isGuestSession } from '../middleware/auth.js';
 import { getLatestMetricsForAllServers } from '../database/schema.js';
 import { getAllServers, getServerDetail, clearServersListCache } from '../utils/cache.js';
 import { clearAppearanceSettingsCache, isValidThemeOptions, isWssReportConfigured, isWssReportEnabled, normalizeAdminTheme, normalizeBooleanSetting, normalizeDefaultLanguage, normalizeDisplayMode, normalizeExpireNotificationTime, normalizeExpireReminder, normalizeFrontendWsTimeoutMinutes, normalizeLongHistoryPoints, normalizeNotificationLanguage, normalizeNotificationTemplate, normalizeNotificationTimezone, normalizeNotificationWebhookBody, normalizeNotificationWebhookFormat, normalizeNotificationWebhookHeaders, normalizeNotificationWebhookMethod, normalizePreferredTheme, normalizeResourceAlertRules, normalizeTgNotify, normalizeWssReportHours, saveSiteOptions, saveAppearanceOptions, saveThemeOptions, validateAdminTheme, validateAppPassword, validateUserAgent, SITE_FIELDS, APPEARANCE_FIELDS, IMPORTABLE_SITE_FIELDS, IMPORTABLE_APPEARANCE_FIELDS, loadSiteSettings, loadAppearanceOptions } from '../utils/settings.js';
@@ -569,6 +569,18 @@ async function handleLoginAction({ request, env, sys, data }) {
   const credentialResult = await validateCredentials(username, password, env, sys);
 
   if (!credentialResult.valid) {
+    if (validateGuestCredentials(env, username, password)) {
+      const guestToken = await generateGuestToken(env, sys);
+      return createSuccessResponseWithCookies({
+        success: true,
+        token: guestToken,
+        guest: true,
+        message: 'loginSuccessful'
+      }, [
+        buildAuthCookie(request, guestToken),
+        buildUaCookie(request, sys?.ua)
+      ]);
+    }
     return createUnauthorizedResponse('invalidCredentials');
   }
 
@@ -633,10 +645,44 @@ export function sanitizeAdminSettings(fullSettings = {}) {
   };
 }
 
-async function handleGetSettingsAction({ env, sys, loadFullSettings }) {
+const GUEST_MASKED_SETTING_KEYS = new Set([
+  'tg_bot_token',
+  'tg_chat_id',
+  'notification_webhook_url',
+  'notification_webhook_headers',
+  'notification_webhook_body',
+  'smtp_password',
+  'turnstile_secret_key',
+  'cloudflare_token',
+  'cf_dns_token',
+  'app_password',
+  'ua'
+]);
+
+function sanitizeGuestAdminSettings(settings = {}) {
+  const masked = { ...(settings || {}) };
+  for (const key of GUEST_MASKED_SETTING_KEYS) {
+    if (masked[key] !== undefined) {
+      masked[key] = masked[key] ? '********' : '';
+    }
+  }
+  return masked;
+}
+
+async function handleGetSettingsAction({ request, env, sys, loadFullSettings }) {
   const fullSettings = loadFullSettings ? await loadFullSettings() : sys;
+  const guest = await isGuestSession(request, env, sys);
+  if (guest) {
+    return createSuccessResponse({
+      success: true,
+      guest: true,
+      settings: sanitizeGuestAdminSettings(sanitizeAdminSettings(fullSettings)),
+      api_secret: ''
+    });
+  }
   return createSuccessResponse({
     success: true,
+    guest: false,
     settings: sanitizeAdminSettings(fullSettings),
     api_secret: env.API_SECRET
   });
@@ -1095,6 +1141,11 @@ export async function handleAdminAPI(request, env, sys, loadFullSettings = null,
 
     if (!await checkAuth(request, env, sys)) {
       return simpleAuthResponse();
+    }
+
+    const guest = await isGuestSession(request, env, sys);
+    if (guest && !['get_settings', 'list'].includes(data.action)) {
+      return createErrorResponse(new AppError('guestReadOnly', 403), false);
     }
 
     const authenticatedActionHandler = AUTHENTICATED_ADMIN_ACTION_HANDLERS[data.action];

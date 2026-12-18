@@ -39,6 +39,18 @@
             </button>
           </div>
         </div>
+        <div v-if="guestCredentials && guestCredentials.enabled" class="guest-login-box">
+          <div class="guest-login-title">访客模式（仅查看）</div>
+          <div class="guest-login-row">
+            <span>访客账号</span>
+            <code>{{ guestCredentials.username }}</code>
+          </div>
+          <div class="guest-login-row">
+            <span>访客密码</span>
+            <code>{{ guestCredentials.password }}</code>
+          </div>
+          <button type="button" class="guest-login-fill-btn" @click="$emit('use-guest')">填入访客账号</button>
+        </div>
         <div v-if="turnstileSiteKey && (turnstileLoginEnabled || (turnstileEnabled && !turnstileVerified))" class="login-form-group">
           <div id="admin-turnstile-container"></div>
         </div>
@@ -78,16 +90,23 @@ defineProps({
   turnstileSiteKey: { type: String, default: '' },
   turnstileLoginEnabled: { type: Boolean, default: false },
   turnstileEnabled: { type: Boolean, default: false },
-  turnstileVerified: { type: Boolean, default: false }
+  turnstileVerified: { type: Boolean, default: false },
+  guestCredentials: { type: Object, default: null }
 })
 
-defineEmits(['login', 'passkey-login', 'toggle-password', 'api-index-change'])
+defineEmits(['login', 'passkey-login', 'toggle-password', 'api-index-change', 'use-guest'])
 </script>
 
 <style scoped>
 .login-container { position: relative; }
 .passkey-login-btn { margin-top: 10px; background: transparent; color: inherit; border: 1px solid currentColor; }
 .passkey-login-hint { margin: 8px 0 0; font-size: 0.85em; opacity: 0.75; }
+.guest-login-box { margin: 14px 0 10px; padding: 10px 12px; border: 1px dashed var(--border-color); border-radius: 8px; background: rgba(127, 127, 127, 0.06); font-size: 0.88em; }
+.guest-login-title { margin-bottom: 8px; font-weight: 600; color: var(--accent-green); }
+.guest-login-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0; }
+.guest-login-row code { padding: 1px 6px; border-radius: 4px; background: rgba(127, 127, 127, 0.14); font-family: monospace; }
+.guest-login-fill-btn { margin-top: 8px; width: 100%; padding: 6px 10px; border: 1px solid var(--border-color); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.guest-login-fill-btn:hover { border-color: var(--accent-green); color: var(--accent-green); }
 .login-theme-toggle {
   position: absolute;
   top: 14px;

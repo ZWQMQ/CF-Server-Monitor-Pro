@@ -17,7 +17,7 @@ import { handleServerAPI, handleServersAPI } from './handlers/dashboard.js';
 import { handleTheme } from './handlers/theme.js';
 import { isValidThemeOptions, loadSettings, loadSiteSettings, loadAppearanceOptions, normalizeAdminTheme, normalizeFrontendWsTimeoutMinutes, normalizeLongHistoryPoints, saveThemeOptions, setDebug, debug } from './utils/settings.js';
 import { omitNullLossProbeFields } from './handlers/dashboard.js';
-import { checkAuth, hasAppPasswordAccess, simpleAuthResponse } from './middleware/auth.js';
+import { checkAuth, checkAdminAuth, getGuestCredentials, hasAppPasswordAccess, isGuestSession, simpleAuthResponse } from './middleware/auth.js';
 import { getServerDetail, getMetricsHistoryCache, setMetricsHistoryCache, getCacheDuration } from './utils/cache.js';
 import { AppError, createSuccessResponse, createUnauthorizedResponse, createBadRequestResponse, createNotFoundResponse, createErrorResponse } from './utils/errors.js';
 import { verifyTurnstileToken } from './utils/common.js';
@@ -333,7 +333,7 @@ export default {
       { method: 'GET', path: '/__do/health', handler: async () => {
         // 该接口会唤醒 Durable Object，必须要求管理员鉴权，避免被匿名请求耗尽 DO 额度。
         await ensureSiteSettings();
-        if (!await checkAuth(request, env, sys)) {
+        if (!await checkAdminAuth(request, env, sys)) {
           return simpleAuthResponse();
         }
         if (!env.METRICS_BROADCASTER) {
@@ -366,6 +366,8 @@ export default {
         }
 
         const isLoggedIn = await checkAuth(request, env, sys);
+        const isGuest = await isGuestSession(request, env, sys);
+        const guestCredentials = getGuestCredentials(env);
         const remoteVersion = isLoggedIn ? await getRemoteVersion() : null;
 
         const normalizedAdminTheme = normalizeAdminTheme(appearanceOptions.admin_theme);
@@ -382,6 +384,10 @@ export default {
           } : {}),
           is_public: sys.is_public === 'true',
           authorization: isLoggedIn,
+          guest: isGuest,
+          guest_mode: guestCredentials
+            ? { enabled: true, username: guestCredentials.username, password: guestCredentials.password }
+            : { enabled: false },
           webssh: websshConfig(env),
           turnstile_enabled: turnstileEnabled,
           turnstile_login_enabled: turnstileEnabled || turnstileLoginEnabled,
@@ -432,7 +438,7 @@ export default {
       }},
       { method: 'POST', path: '/api/theme_options', handler: async () => {
         await ensureSiteSettings();
-        if (!await checkAuth(request, env, sys)) {
+        if (!await checkAdminAuth(request, env, sys)) {
           return simpleAuthResponse();
         }
 
@@ -480,7 +486,7 @@ export default {
       }},
       { method: 'POST', path: '/updateDatabase', handler: async () => {
         await ensureSiteSettings();
-        if (!await checkAuth(request, env, sys)) {
+        if (!await checkAdminAuth(request, env, sys)) {
           return simpleAuthResponse();
         }
         const result = await updateDatabase(env.DB);
@@ -488,7 +494,7 @@ export default {
       }},
       { method: 'POST', path: '/clearHistory', handler: async () => {
         await ensureSiteSettings();
-        if (!await checkAuth(request, env, sys)) {
+        if (!await checkAdminAuth(request, env, sys)) {
           return simpleAuthResponse();
         }
         const result = await clearHistory(env.DB);

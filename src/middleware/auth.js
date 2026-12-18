@@ -98,17 +98,20 @@ function extractBearerToken(request) {
   return parts[0] === 'Bearer' && parts[1] ? parts[1] : '';
 }
 
-async function verifyToken(token, env, sys) {
-  if (!token) return false;
+async function verifyTokenPayload(token, env, sys) {
+  if (!token) return null;
   const secret = getJwtSecret(env, sys);
 
   try {
-    const payload = await verifyJwt(token, secret);
-    return payload !== null;
+    return await verifyJwt(token, secret);
   } catch (e) {
     console.error('Auth check error:', e);
-    return false;
+    return null;
   }
+}
+
+async function verifyToken(token, env, sys) {
+  return (await verifyTokenPayload(token, env, sys)) !== null;
 }
 
 export async function generateToken(env, sys) {
@@ -122,22 +125,68 @@ export async function generateToken(env, sys) {
   return signJwt(payload, secret);
 }
 
+export async function generateGuestToken(env, sys) {
+  const payload = {
+    sub: 'guest',
+    role: 'guest',
+    iat: Math.floor(Date.now() / 1000),
+    exp: Math.floor(Date.now() / 1000) + 604800
+  };
+
+  const secret = getJwtSecret(env, sys);
+  return signJwt(payload, secret);
+}
+
+export function getGuestCredentials(env) {
+  const password = String(env?.GUEST_PASSWORD || '').trim();
+  if (!password) return null;
+  const username = String(env?.GUEST_USERNAME || 'guest').trim() || 'guest';
+  return { enabled: true, username, password };
+}
+
+export function validateGuestCredentials(env, username, password) {
+  const guest = getGuestCredentials(env);
+  if (!guest) return false;
+  if (String(username ?? '') !== guest.username) return false;
+  return constantTimeEquals(String(password ?? ''), guest.password);
+}
+
+export async function getAuthPayload(request, env, sys) {
+  for (const token of [extractBearerToken(request), getCookieValue(request, AUTH_COOKIE_NAME)]) {
+    const payload = await verifyTokenPayload(token, env, sys);
+    if (payload) return payload;
+  }
+  return null;
+}
+
+export async function isGuestSession(request, env, sys) {
+  const payload = await getAuthPayload(request, env, sys);
+  return Boolean(payload && payload.role === 'guest' && payload.sub === 'guest');
+}
+
+export async function checkAdminAuth(request, env, sys) {
+  const payload = await getAuthPayload(request, env, sys);
+  return Boolean(payload && payload.role !== 'guest');
+}
+
 // Return the credential that actually authenticated the request so sensitive
 // multi-step operations can bind to the same session across Cookie/Bearer use.
 export async function getAuthenticatedToken(request, env, sys) {
   for (const token of [extractBearerToken(request), getCookieValue(request, AUTH_COOKIE_NAME)]) {
-    if (await verifyToken(token, env, sys)) return token;
+    const payload = await verifyTokenPayload(token, env, sys);
+    if (payload && payload.role !== 'guest') return token;
   }
   return '';
 }
 
 export async function checkAuth(request, env, sys) {
-  return Boolean(await getAuthenticatedToken(request, env, sys));
+  return (await getAuthPayload(request, env, sys)) !== null;
 }
 
 // 仅校验 Authorization: Bearer 凭证（不看 Cookie），用于跨站 API 请求的 CSRF 防护。
 export async function checkBearerAuth(request, env, sys) {
-  return verifyToken(extractBearerToken(request), env, sys);
+  const payload = await verifyTokenPayload(extractBearerToken(request), env, sys);
+  return Boolean(payload && payload.role !== 'guest');
 }
 
 export async function checkWebSocketAuth(request, env, sys) {

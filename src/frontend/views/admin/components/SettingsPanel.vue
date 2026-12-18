@@ -1,5 +1,6 @@
 <template>
   <div id="tab-settings" class="tab-content" :class="{ active: activeTab === 'settings' }">
+    <fieldset class="guest-readonly" :disabled="guest" style="border: 0; margin: 0; padding: 0; min-width: 0;">
     <div class="settings-grid">
       <div class="settings-section" v-if="canEditSiteSettings">
         <div class="section-title"><span>▸</span> {{ trans.appearance }} 1</div>
@@ -845,7 +846,7 @@
 
       </div>
 
-      <PasskeyManager :trans="trans" :api-index="selectedApiIndex" :active="activeTab === 'settings'" :available="passkeyAvailable" />
+      <PasskeyManager v-if="!guest" :trans="trans" :api-index="selectedApiIndex" :active="activeTab === 'settings'" :available="passkeyAvailable" />
 
       <div class="settings-section">
         <div class="section-title"><span>▸</span> {{ trans.pingNodes }}</div>
@@ -890,8 +891,9 @@
         </div>
       </div>
     </div>
+    </fieldset>
 
-    <div class="settings-save-bar">
+    <div v-if="!guest" class="settings-save-bar">
       <span class="settings-save-hint">{{ trans.saveHint }}</span>
       <button @click="$emit('save-settings')" class="btn btn-primary btn-lg" :disabled="saving || hasPingNodeErrors || userAgentInvalid || appPasswordInvalid">{{ saving ? '⏳' : '💾' }} {{ saving ? trans.saving : trans.saveConfig }}</button>
     </div>
@@ -931,7 +933,8 @@ const props = defineProps({
   saving: { type: Boolean, default: false },
   changeAdminPassword: { type: Boolean, default: false },
   testNotificationLoading: { type: Boolean, default: false },
-  d1UsageLoading: { type: Boolean, default: false }
+  d1UsageLoading: { type: Boolean, default: false },
+  guest: { type: Boolean, default: false }
 })
 
 const emit = defineEmits([

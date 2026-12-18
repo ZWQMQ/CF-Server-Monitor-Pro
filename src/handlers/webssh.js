@@ -11,7 +11,7 @@
 //   WEBSSH_AI_ENABLED    AI 运维助手（功能预留）
 //   WEBSSH_MCP_ENABLED   WebSSH 相关 MCP 工具
 
-import { checkAuth, checkBearerAuth, simpleAuthResponse } from '../middleware/auth.js';
+import { checkAuth, checkBearerAuth, isGuestSession, simpleAuthResponse } from '../middleware/auth.js';
 import { loadSiteSettings } from '../utils/settings.js';
 import { createNotFoundResponse, createSuccessResponse } from '../utils/errors.js';
 import {
@@ -179,6 +179,9 @@ export async function handleWebsshRequest(request, env, ctx, options = {}) {
   const authenticated = await checkAuth(request, env, sys);
   if (!authenticated) {
     return simpleAuthResponse();
+  }
+  if (await isGuestSession(request, env, sys)) {
+    return jsonResponse({ error: 'guestReadOnly', code: 403 }, 403);
   }
 
   if (path.startsWith('/ssh/api/')) {

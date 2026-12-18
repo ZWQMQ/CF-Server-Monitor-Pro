@@ -1,6 +1,6 @@
 <template>
   <div id="tab-servers" class="tab-content" :class="{ active: activeTab === 'servers' }">
-    <div class="alert alert-info alert-stack">
+    <div v-if="!guest" class="alert alert-info alert-stack">
       <div class="alert-line">
         <span>{{ trans.installCommand }}</span>
         <HelpTooltip>
@@ -9,7 +9,7 @@
       </div>
     </div>
 
-    <div class="toolbar">
+    <div v-if="!guest" class="toolbar">
       <input type="text" v-model="newServerName" class="toolbar-input" :placeholder="'> ' + trans.serverName + '...'">
       <div class="toolbar-select-wrapper">
         <select v-model="selectedServerGroup" class="toolbar-select">
@@ -29,7 +29,7 @@
       <button @click="$emit('auto-discovery-cmd')" class="btn">🤖 {{ trans.autoAdd }}</button>
     </div>
 
-    <div class="batch-actions">
+    <div v-if="!guest" class="batch-actions">
       <button @click="$emit('batch-edit')" class="btn btn-blue" :disabled="selectedServers.length === 0">✏️ {{ trans.batchEdit }}</button>
       <button @click="$emit('batch-delete')" class="btn btn-red">🗑 {{ trans.batchDelete }}</button>
       <button @click="$emit('toggle-select-all')" class="btn">☐ {{ trans.toggleAll }}</button>
@@ -40,10 +40,10 @@
       <table class="terminal-table">
         <thead>
           <tr>
-            <th class="table-center-cell col-width-35">
+            <th v-if="!guest" class="table-center-cell col-width-35">
               <HelpTooltip :text="trans.dragSort" />
             </th>
-            <th class="col-width-30"><input type="checkbox" id="select-all" @change="$emit('select-all', $event)" class="checkbox-accent-green"></th>
+            <th v-if="!guest" class="col-width-30"><input type="checkbox" id="select-all" @change="$emit('select-all', $event)" class="checkbox-accent-green"></th>
             <th>{{ trans.hostname.toUpperCase() }}</th>
             <th>IP</th>
             <th>{{ trans.group.toUpperCase() }}</th>
@@ -55,12 +55,12 @@
             <th>{{ trans.traffic.toUpperCase() }}</th>
             <th>{{ trans.agentVersion.toUpperCase() }}</th>
             <th>{{ trans.status.toUpperCase() }}</th>
-            <th>{{ trans.actions.toUpperCase() }}</th>
+            <th v-if="!guest">{{ trans.actions.toUpperCase() }}</th>
           </tr>
         </thead>
         <tbody>
           <tr v-if="servers.length === 0">
-            <td colspan="14" class="empty-state"><span class="empty-icon">📦</span> {{ trans.noServers }}</td>
+            <td :colspan="guest ? 11 : 14" class="empty-state"><span class="empty-icon">📦</span> {{ trans.noServers }}</td>
           </tr>
           <tr
             v-for="server in servers"
@@ -70,6 +70,7 @@
             :data-server-id="server.id"
           >
             <td
+              v-if="!guest"
               class="drag-handle table-center-cell"
               :aria-label="trans.dragSort"
               draggable="false"
@@ -78,7 +79,7 @@
               @pointerup="handlePointerUp"
               @pointercancel="handlePointerCancel"
             >⋮⋮</td>
-            <td class="table-center-cell"><input type="checkbox" class="server-checkbox" :value="server.id" :checked="selectedServers.includes(server.id)" @change="$emit('toggle-server', server.id)"></td>
+            <td v-if="!guest" class="table-center-cell"><input type="checkbox" class="server-checkbox" :value="server.id" :checked="selectedServers.includes(server.id)" @change="$emit('toggle-server', server.id)"></td>
             <td>
               <div class="server-info">
                 <span v-if="server.region && server.region !== 'xx'" class="country-os-icons">
@@ -156,7 +157,7 @@
             <td>
               <span :style="{ color: server.is_online ? 'var(--accent-green)' : 'var(--accent-red)' }" class="font-bold">{{ (server.is_online ? '● ' + trans.online : '● ' + trans.offline).toUpperCase() }}</span>
             </td>
-            <td>
+            <td v-if="!guest">
               <div class="action-group">
                 <div class="action-btns">
                   <button @click="$emit('copy-cmd', server.id)" class="btn btn-icon btn-green" :aria-label="trans.copy">{{ copiedServerId === server.id ? '✅' : '📋' }}</button>
@@ -193,7 +194,8 @@ const props = defineProps({
   cacheRefreshing: { type: Boolean, default: false },
   copiedServerId: { type: [String, Number], default: null },
   copiedNoteServerId: { type: [String, Number], default: null },
-  copiedSpecKey: { type: String, default: null }
+  copiedSpecKey: { type: String, default: null },
+  guest: { type: Boolean, default: false }
 })
 
 const newServerName = defineModel('newServerName', { type: String, default: '' })

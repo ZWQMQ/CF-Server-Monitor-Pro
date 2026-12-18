@@ -16,14 +16,17 @@
       :turnstile-login-enabled="turnstileLoginEnabled"
       :turnstile-enabled="turnstileEnabled"
       :turnstile-verified="turnstileVerified"
+      :guest-credentials="guestCredentials"
       @login="handleLogin"
       @passkey-login="handlePasskeyLogin"
       @toggle-password="togglePassword"
       @api-index-change="handleApiIndexChange"
+      @use-guest="fillGuestLogin"
     />
 
     <div v-else class="container admin-container" id="admin-content">
       <TerminalHeader :title="trans.adminPanel" />
+      <div v-if="isGuest" class="guest-mode-banner">访客模式 · 仅查看，不能修改或操作任何配置</div>
       <div v-if="adminSiteLoading" class="admin-loading-overlay">
         <div class="loading-content">
           <div class="loading-spinner"></div>
@@ -91,16 +94,19 @@
             @click="activeTab = 'settings'"
           >{{ trans.settings }}</button>
           <button
+            v-if="!isGuest"
             class="tab-btn"
             :class="{ active: activeTab === 'apiMcp' }"
             @click="activeTab = 'apiMcp'"
           >{{ trans.apiMcpService }}</button>
           <button
+            v-if="!isGuest"
             class="tab-btn"
             :class="{ active: activeTab === 'database' }"
             @click="activeTab = 'database'"
           >{{ trans.dbManagement }}</button>
           <button
+            v-if="!isGuest"
             class="tab-btn"
             :class="{ active: activeTab === 'themeStore' }"
             @click="activeTab = 'themeStore'"
@@ -121,6 +127,7 @@
           :copied-server-id="copiedServerId"
           :copied-note-server-id="copiedNoteServerId"
           :copied-spec-key="copiedSpecKey"
+          :guest="isGuest"
           @add-server="addServer"
           @auto-discovery-cmd="openAutoDiscoveryModal"
           @batch-edit="openBatchEditModal"
@@ -140,7 +147,7 @@
         />
 
         <ServerTerminalModal
-          v-if="terminalServer"
+          v-if="!isGuest && terminalServer"
           :trans="trans"
           :api-index="selectedApiIndex"
           :server="terminalServer"
@@ -164,6 +171,7 @@
           :change-admin-password="changeAdminPassword"
           :test-notification-loading="testNotificationLoading"
           :d1-usage-loading="d1UsageLoading"
+          :guest="isGuest"
           @toggle-password="togglePassword"
           @toggle-admin-password-change="toggleAdminPasswordChange"
           @save-settings="saveSettings"
@@ -176,6 +184,7 @@
         />
 
         <ApiTokenManager
+          v-if="!isGuest"
           :trans="trans"
           :active-tab="activeTab"
           :api-index="selectedApiIndex"
@@ -183,6 +192,7 @@
         />
 
         <DatabasePanel
+          v-if="!isGuest"
           :trans="trans"
           :active-tab="activeTab"
           :db-loading="dbLoading"
@@ -191,6 +201,7 @@
         />
 
         <ThemeStorePanel
+          v-if="!isGuest"
           :trans="trans"
           :active-tab="activeTab"
           :selected-api-index="selectedApiIndex"
@@ -206,6 +217,7 @@
       </div>
 
       <EditServerModal
+        v-if="!isGuest"
         :trans="trans"
         :show="showEditModal"
         v-model:edit-form="editForm"
@@ -218,6 +230,7 @@
       />
 
       <BatchEditServersModal
+        v-if="!isGuest"
         v-model:form="batchEditForm"
         v-model:enabled="batchEditEnabled"
         :trans="trans"
@@ -230,7 +243,7 @@
         @close="closeBatchEditModal"
       />
 
-      <div v-if="showAutoUpdateWarning" id="autoUpdateWarningModal" class="modal-overlay auto-update-warning-modal active">
+      <div v-if="!isGuest && showAutoUpdateWarning" id="autoUpdateWarningModal" class="modal-overlay auto-update-warning-modal active">
         <div class="modal-dialog">
           <div class="modal-header">
             <div class="modal-title">{{ trans.autoUpdateRiskTitle }}</div>
@@ -255,6 +268,7 @@
       </div>
 
       <DeleteServerModal
+        v-if="!isGuest"
         :trans="trans"
         :show="showDeleteModal"
         :delete-server-id="deleteServerId"
@@ -279,6 +293,7 @@
       />
 
       <CopyCommandModal
+        v-if="!isGuest"
         :trans="trans"
         :settings="settings"
         :show="showCopyModal"
@@ -321,6 +336,7 @@
       />
 
       <AutoDiscoveryCommandModal
+        v-if="!isGuest"
         :trans="trans"
         :show="showAutoDiscoveryModal"
         :target-os="autoDiscoveryTargetOs"
@@ -343,7 +359,7 @@
         @update:gh-proxy="autoDiscoveryGhProxy = $event"
       />
 
-      <div id="dbModal" class="modal-overlay" :class="{ active: showDbModal }">
+      <div v-if="!isGuest" id="dbModal" class="modal-overlay" :class="{ active: showDbModal }">
         <div class="modal-dialog">
           <div class="modal-header">
             <div class="modal-title">$ {{ dbOperation === 'clearHistory' ? 'CLEAR HISTORY' : 'ALTER DATABASE' }}</div>
@@ -669,6 +685,7 @@ const trans = useTranslation()
 const route = useRoute()
 const router = useRouter()
 const appConfig = inject('appConfig', {})
+const guestCredentials = computed(() => (appConfig?.guest_mode?.enabled ? appConfig.guest_mode : null))
 let startupConfigConsumed = false
 const AGENT_RELEASE_URL = 'https://api.github.com/repos/huilang-me/cfsm-agent/releases/latest'
 const AGENT_RELEASE_FAILURE_TTL = 30 * 1000
@@ -984,11 +1001,17 @@ const syncApiIndexQuery = () => {
 const adminApiForSite = (data) => adminApi(data, selectedApiIndex.value)
 
 const isLoggedIn = ref(false)
+const isGuest = ref(false)
 const loginForm = ref({ username: '', password: '' })
 const loginError = ref('')
 const loginLoading = ref(false)
 const adminSiteLoading = ref(false)
 const activeTab = ref('servers')
+watch(isGuest, (guest) => {
+  if (guest && !['servers', 'settings'].includes(activeTab.value)) {
+    activeTab.value = 'servers'
+  }
+})
 const terminalServer = ref(null)
 const servers = ref([])
 const selectedServers = ref([])
@@ -1375,6 +1398,14 @@ const completeLogin = async () => {
   await Promise.all([loadSettings(), loadServers(), loadLatestAgentVersion()])
 }
 
+const fillGuestLogin = () => {
+  const guest = guestCredentials.value
+  if (!guest) return
+  loginForm.value.username = guest.username || ''
+  loginForm.value.password = guest.password || ''
+  loginError.value = ''
+}
+
 const handleLogin = async () => {
   if (loginLoading.value) return
   preparedPasskeyOptions.clear()
@@ -1462,6 +1493,7 @@ const logout = async () => {
   }
   apiLogout()
   isLoggedIn.value = false
+  isGuest.value = false
   latestAgentVersion.value = ''
   clearTurnstile()
   await loadTurnstileConfig()
@@ -1565,6 +1597,7 @@ const loadSettings = async () => {
     const result = await adminApiForSite({ action: 'get_settings' })
     if (!result.error) {
       const data = result.data
+      isGuest.value = data.guest === true
       const settingsData = data.settings || {}
       settings.value = {
         site_title: settingsData.site_title || '',
@@ -2689,3 +2722,17 @@ onMounted(() => {
   initAdmin()
 })
 </script>
+
+<style scoped>
+.guest-mode-banner {
+  margin: 12px 0 0;
+  padding: 9px 12px;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--accent-yellow);
+  font-size: 0.9em;
+  font-weight: 600;
+  text-align: center;
+}
+</style>
