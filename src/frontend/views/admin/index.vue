@@ -291,7 +291,6 @@
       />
 
       <CopyCommandModal
-        v-if="!isGuest"
         :trans="trans"
         :settings="settings"
         :show="showCopyModal"
@@ -322,6 +321,7 @@
         :auto-update="autoUpdate"
         :install-command="getCustomInstallCommand()"
         :copied-cmd="copiedCmd"
+        :guest="isGuest"
         @close="closeCopyModal"
         @copy-cmd="copyCustomCmd"
         @update:target-os="targetOs = $event"
@@ -334,7 +334,6 @@
       />
 
       <AutoDiscoveryCommandModal
-        v-if="!isGuest"
         :trans="trans"
         :show="showAutoDiscoveryModal"
         :target-os="autoDiscoveryTargetOs"
@@ -346,6 +345,7 @@
         :gh-proxy="autoDiscoveryGhProxy"
         :install-command="getAutoDiscoveryInstallCommand()"
         :copied="autoDiscoveryCopied"
+        :guest="isGuest"
         @close="closeAutoDiscoveryModal"
         @copy-cmd="copyAutoDiscoveryCmd"
         @update:target-os="autoDiscoveryTargetOs = $event"
@@ -1664,7 +1664,7 @@ const loadSettings = async () => {
       }
       applyMikusThemeOptions(settingsData.theme_options)
       changeAdminPassword.value = !settings.value.password_configured || !String(settings.value.username || '').trim()
-      apiSecret.value = data.api_secret || ''
+      apiSecret.value = data.guest ? '********' : (data.api_secret || '')
       // 只有已保存到服务端的自动发现开关才提供复制安装命令，避免复制出当前并未生效的命令
       savedAutoDiscovery.value = settings.value.auto_discovery
     }
@@ -2075,7 +2075,7 @@ const getAutoDiscoveryInstallCommand = () => buildAutoDiscoveryInstallCommand({
 })
 
 const openAutoDiscoveryModal = () => {
-  if (!savedAutoDiscovery.value) {
+  if (!isGuest.value && !savedAutoDiscovery.value) {
     alertMessage.value = trans.value.autoAddDisabledTip
     return
   }

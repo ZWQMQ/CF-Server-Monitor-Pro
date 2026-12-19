@@ -188,13 +188,14 @@
       />
     </div>
 
-    <div v-if="!guest" class="settings-section cloudssh-collapse-section cloudssh-snippets-panel">
+    <div class="settings-section cloudssh-collapse-section cloudssh-snippets-panel">
       <div class="section-header-row">
         <button type="button" class="section-title section-title-inline cloudssh-collapse-toggle" :aria-expanded="snippetsOpen" @click="toggleSnippets">
           <span class="cloudssh-collapse-arrow" :class="{ open: snippetsOpen }">▸</span> 命令片段
         </button>
       </div>
       <div v-show="snippetsOpen" class="cloudssh-collapse-body">
+      <fieldset :disabled="guest" style="border: 0; margin: 0; padding: 0; min-width: 0;">
       <form class="cloudssh-snippet-form" :class="{ 'is-editing': editingSnippetId }" @submit.prevent="saveSnippet">
         <div class="cloudssh-snippet-fields">
           <input v-model.trim="snippetName" class="form-input" type="text" maxlength="80" placeholder="名称（可选）">
@@ -241,6 +242,7 @@
           </div>
         </div>
       </div>
+      </fieldset>
       </div>
     </div>
       </div>
@@ -656,7 +658,8 @@ function openGuestPreview() {
 
 onMounted(() => {
   if (props.guest) {
-    featureFlags.value = { enabled: true, sftp: true, ai: false, mcp: true }
+    featureFlags.value = { enabled: true, sftp: true, ai: true, mcp: true }
+    snippetsOpen.value = true
     setMessage('访客模式：仅展示终端页面，不会建立 SSH 连接')
     openGuestPreview()
     return

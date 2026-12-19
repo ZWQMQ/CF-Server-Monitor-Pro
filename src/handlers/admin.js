@@ -734,6 +734,9 @@ function maskGuestServerItem(server) {
   const item = { ...server };
   item.ip_v4 = maskIpAddress(item.ip_v4);
   item.ip_v6 = maskIpAddress(item.ip_v6);
+  for (const field of ['custom_ct', 'custom_cu', 'custom_cm', 'custom_bd', 'node_1', 'node_2', 'node_3', 'node_4']) {
+    if (item[field] !== undefined) item[field] = maskIpAddress(item[field]);
+  }
   if (item.ddns) {
     item.ddns = {
       ...item.ddns,

@@ -1,5 +1,6 @@
 <template>
   <div class="cloudssh-session-pane">
+    <fieldset :disabled="guest" style="border: 0; margin: 0; padding: 0; min-width: 0;">
     <div class="cloudssh-main-grid is-terminal-visible" :class="{ 'has-ai': featureFlags.ai && terminalConnected }">
       <div ref="terminalSectionEl" class="settings-section cloudssh-terminal-section">
         <div class="section-header-row">
@@ -126,6 +127,7 @@
         </div>
       </div>
     </div>
+  </fieldset>
   </div>
 </template>
 
@@ -582,6 +584,9 @@ function startInitialSession() {
   if (!host) return
   termTarget.value = labelForHost(host)
   if (props.guest) {
+    terminalConnected.value = true
+    sftpVisible.value = true
+    sftpOpen.value = true
     setConnState('offline', '访客只读')
     nextTick(() => {
       if (disposed) return

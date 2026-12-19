@@ -80,6 +80,11 @@ function withoutPrivateServerFields(server, { includeRealIp = false, maskRealIp 
   delete item.bandwidth;
   delete item.note;
   delete item.auto_update;
+  if (maskRealIp) {
+    for (const field of ['custom_ct', 'custom_cu', 'custom_cm', 'custom_bd', 'node_1', 'node_2', 'node_3', 'node_4']) {
+      if (item[field] !== undefined) item[field] = maskIpAddress(item[field]);
+    }
+  }
   return normalizePublicIpFields(item, true, { includeRealIp, maskRealIp });
 }
 

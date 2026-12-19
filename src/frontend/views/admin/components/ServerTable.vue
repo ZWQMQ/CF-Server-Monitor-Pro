@@ -27,7 +27,7 @@
         <button v-if="newServerGroup" @click="newServerGroup = ''" class="toolbar-select-clear" aria-label="Clear" :disabled="guest">✕</button>
       </div>
       <button @click="$emit('add-server')" class="btn btn-primary" :disabled="guest">+ {{ trans.addServer }}</button>
-      <button @click="$emit('auto-discovery-cmd')" class="btn" :disabled="guest">🤖 {{ trans.autoAdd }}</button>
+      <button @click="$emit('auto-discovery-cmd')" class="btn">🤖 {{ trans.autoAdd }}</button>
     </div>
 
     <div class="batch-actions">
@@ -160,7 +160,7 @@
             <td>
               <div class="action-group">
                 <div class="action-btns">
-                  <button @click="$emit('copy-cmd', server.id)" class="btn btn-icon btn-green" :disabled="guest" :aria-label="trans.copy">{{ copiedServerId === server.id ? '✅' : '📋' }}</button>
+                  <button @click="$emit('copy-cmd', server.id)" class="btn btn-icon btn-green" :aria-label="trans.copy">{{ copiedServerId === server.id ? '✅' : '📋' }}</button>
                   <button @click="$emit('edit', server)" class="btn btn-icon btn-blue" :disabled="guest" :aria-label="trans.edit">✏️</button>
                   <button @click="$emit('terminal', server)" class="btn btn-icon btn-green" :aria-label="trans.cloudsshTerminal || 'Terminal'">🖥️</button>
                   <button @click="$emit('delete', server.id)" class="btn btn-icon btn-red" :disabled="guest" :aria-label="trans.delete">🗑️</button>

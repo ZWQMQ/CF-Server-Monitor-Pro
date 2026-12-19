@@ -6,6 +6,7 @@
         <button class="modal-close" @click="$emit('close')">✕</button>
       </div>
 
+      <fieldset :disabled="guest" style="border: 0; margin: 0; padding: 0; min-width: 0;">
       <div class="form-row">
         <div class="form-group flex-1">
           <label class="form-label">{{ trans.targetOs }}</label>
@@ -174,6 +175,7 @@
         </div>
         <button @click="$emit('close')" class="btn">{{ trans.cancel }}</button>
       </div>
+      </fieldset>
     </div>
   </div>
 </template>
@@ -210,7 +212,8 @@ const props = defineProps({
   txCorrection: { type: [Number, String], default: '' },
   autoUpdate: { type: Boolean, default: false },
   installCommand: { type: String, default: '' },
-  copiedCmd: { type: Boolean, default: false }
+  copiedCmd: { type: Boolean, default: false },
+  guest: { type: Boolean, default: false }
 })
 
 const emit = defineEmits([
