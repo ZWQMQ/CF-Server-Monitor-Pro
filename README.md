@@ -15,7 +15,8 @@
 [![GitHub Forks](https://img.shields.io/github/forks/ZWQMQ/CF-Server-Monitor-Pro?style=flat-square&logo=github)](https://github.com/ZWQMQ/CF-Server-Monitor-Pro/forks)
 [![License](https://img.shields.io/badge/License-MIT-16a34a?style=flat-square)](#原作者与许可)
 
-[API 文档](API.md) · [WebSSH 文档](docs/WEBSSH.md) · [Go 探针](https://github.com/huilang-me/cfsm-agent) · [主题开发](theme-develop.md)
+[API 文档](API.md) · [WebSSH 文档](docs/WEBSSH.md) · [Go 探针](https://github.com/huilang-me/cfsm-agent) · [主题开发](theme-develop.md) · [在线演示](https://dev.yourip.eu.org/) 
+
 
 </div>
 
