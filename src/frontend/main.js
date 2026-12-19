@@ -160,6 +160,8 @@ async function fetchConfig() {
       verified,
       is_public: isPublic,
       authorization,
+      guest: data.guest === true,
+      guest_mode: data.guest_mode || { enabled: false },
       site_title: siteTitle,
       display_mode: displayMode,
       preferred_theme: preferredTheme,
