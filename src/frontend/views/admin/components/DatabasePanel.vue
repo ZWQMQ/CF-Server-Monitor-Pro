@@ -1,5 +1,6 @@
 <template>
   <div id="tab-database" class="tab-content" :class="{ active: activeTab === 'database' }">
+    <fieldset class="guest-readonly" :disabled="guest" style="border: 0; margin: 0; padding: 0; min-width: 0;">
     <div class="settings-section">
       <div class="section-title"><span>▸</span> {{ trans.dbManagement }}</div>
 
@@ -62,6 +63,7 @@
         </div>
       </div>
     </div>
+    </fieldset>
   </div>
 </template>
 
@@ -74,7 +76,8 @@ const props = defineProps({
   trans: { type: Object, required: true },
   activeTab: { type: String, default: 'database' },
   dbLoading: { type: Boolean, default: false },
-  selectedApiIndex: { type: Number, default: 0 }
+  selectedApiIndex: { type: Number, default: 0 },
+  guest: { type: Boolean, default: false }
 })
 
 defineEmits(['open-db-modal'])

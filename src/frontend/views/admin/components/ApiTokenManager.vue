@@ -1,5 +1,6 @@
 <template>
   <div id="tab-api-mcp" class="tab-content" :class="{ active: activeTab === 'apiMcp' }">
+    <fieldset class="guest-readonly" :disabled="guest" style="border: 0; margin: 0; padding: 0; min-width: 0;">
     <!-- Card 1: Quick Connect & Endpoints -->
     <div class="settings-section">
       <div class="section-title"><span>▸</span> {{ trans.apiMcpQuickConnectTitle }}</div>
@@ -219,6 +220,7 @@
         </li>
       </ul>
     </div>
+    </fieldset>
   </div>
 </template>
 
@@ -232,7 +234,8 @@ const props = defineProps({
   trans: { type: Object, required: true },
   apiIndex: { type: Number, default: 0 },
   activeTab: { type: String, default: '' },
-  servers: { type: Array, default: () => [] }
+  servers: { type: Array, default: () => [] },
+  guest: { type: Boolean, default: false }
 })
 
 const isActive = computed(() => props.activeTab === 'apiMcp')

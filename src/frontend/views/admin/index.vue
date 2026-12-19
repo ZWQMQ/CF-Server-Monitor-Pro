@@ -96,19 +96,16 @@
           <button
             class="tab-btn"
             :class="{ active: activeTab === 'apiMcp' }"
-            :disabled="isGuest"
             @click="activeTab = 'apiMcp'"
           >{{ trans.apiMcpService }}</button>
           <button
             class="tab-btn"
             :class="{ active: activeTab === 'database' }"
-            :disabled="isGuest"
             @click="activeTab = 'database'"
           >{{ trans.dbManagement }}</button>
           <button
             class="tab-btn"
             :class="{ active: activeTab === 'themeStore' }"
-            :disabled="isGuest"
             @click="activeTab = 'themeStore'"
           >{{ trans.themeStore }}</button>
         </div>
@@ -147,12 +144,13 @@
         />
 
         <ServerTerminalModal
-          v-if="!isGuest && terminalServer"
+          v-if="terminalServer"
           :trans="trans"
           :api-index="selectedApiIndex"
           :server="terminalServer"
           :servers="servers"
           :show="true"
+          :guest="isGuest"
           @close="terminalServer = null"
         />
 
@@ -184,30 +182,30 @@
         />
 
         <ApiTokenManager
-          v-if="!isGuest"
           :trans="trans"
           :active-tab="activeTab"
           :api-index="selectedApiIndex"
           :servers="servers"
+          :guest="isGuest"
         />
 
         <DatabasePanel
-          v-if="!isGuest"
           :trans="trans"
           :active-tab="activeTab"
           :db-loading="dbLoading"
           :selected-api-index="selectedApiIndex"
+          :guest="isGuest"
           @open-db-modal="openDbModal"
         />
 
         <ThemeStorePanel
-          v-if="!isGuest"
           :trans="trans"
           :active-tab="activeTab"
           :selected-api-index="selectedApiIndex"
           :current-theme-url="settings.theme_url"
           :current-admin-theme="settings.admin_theme"
           :settings="settings"
+          :guest="isGuest"
           @theme-applied="handleVisitorThemeApplied"
           @admin-theme-applied="handleAdminThemeApplied"
           @theme-options-applied="handleThemeOptionsApplied"
@@ -1007,11 +1005,6 @@ const loginError = ref('')
 const loginLoading = ref(false)
 const adminSiteLoading = ref(false)
 const activeTab = ref('servers')
-watch(isGuest, (guest) => {
-  if (guest && !['servers', 'settings'].includes(activeTab.value)) {
-    activeTab.value = 'servers'
-  }
-})
 const terminalServer = ref(null)
 const servers = ref([])
 const selectedServers = ref([])

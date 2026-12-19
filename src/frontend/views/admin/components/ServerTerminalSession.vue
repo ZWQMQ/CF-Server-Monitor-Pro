@@ -20,7 +20,8 @@
           <button type="button" class="btn btn-sm btn-green" @click="connectPendingHost">连接</button>
         </div>
         <p v-if="message" class="cloudssh-message" :class="{ 'is-error': messageType === 'error' }">{{ message }}</p>
-        <p class="cloudssh-hint">连接后请先点击下方终端区域使其获得焦点，再输入命令。</p>
+        <p v-if="guest" class="cloudssh-hint">访客模式：仅展示终端页面，不会建立 SSH 连接。</p>
+        <p v-else class="cloudssh-hint">连接后请先点击下方终端区域使其获得焦点，再输入命令。</p>
         <div ref="terminalEl" class="cloudssh-xterm" @click="focusTerminal"></div>
         <p v-if="!featureFlags.sftp" class="cloudssh-message is-error">
           SFTP 已关闭（Worker 变量 WEBSSH_SFTP_ENABLED=false），请在 Cloudflare Dashboard 删除该变量或设为 true 后重新部署。
@@ -143,7 +144,8 @@ const props = defineProps({
   featureFlags: { type: Object, required: true },
   active: { type: Boolean, default: false },
   aiConfig: { type: Object, default: () => ({ loaded: false, enabled: true, configured: false, model: '', error: '' }) },
-  saveHostPayload: { type: Function, required: true }
+  saveHostPayload: { type: Function, required: true },
+  guest: { type: Boolean, default: false }
 })
 const emit = defineEmits(['state', 'host-saved'])
 
@@ -476,6 +478,7 @@ function labelForHost(host) {
 }
 
 function startConnection(payload, label) {
+  if (props.guest) return
   lastConnectPayload = payload
   lastConnectLabel = label || ''
   terminalConnected.value = false
@@ -578,6 +581,17 @@ function startInitialSession() {
   const host = props.host
   if (!host) return
   termTarget.value = labelForHost(host)
+  if (props.guest) {
+    setConnState('offline', '访客只读')
+    nextTick(() => {
+      if (disposed) return
+      ensureTerminal()
+      if (term) term.options.disableStdin = true
+      if (props.active) fitTerminal()
+      if (term) term.writeln('\r\n\x1b[33m访客模式：仅展示终端页面，不会建立 SSH 连接。\x1b[0m')
+    })
+    return
+  }
   if (host.has_secret || host.auth_method === 'none') {
     startConnection({ hostId: host.id }, labelForHost(host))
     return
@@ -594,6 +608,7 @@ function startInitialSession() {
 }
 
 async function connectPendingHost() {
+  if (props.guest) return
   const host = pendingHost.value || props.host
   if (!host) return
   if (!termPassword.value) {
@@ -644,6 +659,7 @@ async function connectPendingHost() {
 }
 
 function reconnect() {
+  if (props.guest) return
   if (!lastConnectPayload) return
   startConnection(lastConnectPayload, lastConnectLabel || termTarget.value)
 }

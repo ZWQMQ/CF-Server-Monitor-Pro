@@ -1,5 +1,6 @@
 <template>
   <div id="tab-theme-store" class="tab-content" :class="{ active: activeTab === 'themeStore' }">
+    <fieldset class="guest-readonly" :disabled="guest" style="border: 0; margin: 0; padding: 0; min-width: 0;">
     <div class="settings-section admin-theme-section">
       <div class="section-title"><span>▸</span> {{ trans.adminThemeSectionTitle }}</div>
       <p class="admin-theme-intro">{{ trans.adminThemeSectionDesc }}</p>
@@ -387,6 +388,7 @@
         </div>
       </div>
     </div>
+    </fieldset>
   </div>
 </template>
 
@@ -405,7 +407,8 @@ const props = defineProps({
   selectedApiIndex: { type: Number, default: 0 },
   currentThemeUrl: { type: String, default: '' },
   currentAdminTheme: { type: String, default: 'builtin' },
-  settings: { type: Object, default: () => ({}) }
+  settings: { type: Object, default: () => ({}) },
+  guest: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['theme-applied', 'admin-theme-applied', 'theme-options-applied', 'alert-message'])

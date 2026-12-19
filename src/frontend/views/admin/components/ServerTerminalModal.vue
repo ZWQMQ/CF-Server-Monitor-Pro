@@ -6,7 +6,11 @@
         <button type="button" class="modal-close" @click="$emit('close')">✕</button>
       </div>
       <div class="server-terminal-body">
-    <div class="settings-section">
+    <div v-if="guest" class="settings-section">
+      <div class="section-title"><span>▸</span> 访客预览</div>
+      <p class="cloudssh-hint">访客模式：仅展示终端页面，不会建立 SSH 连接，也不能配置主机或执行命令。</p>
+    </div>
+    <div v-if="!guest" class="settings-section">
       <div class="section-header-row">
         <div class="section-title section-title-inline">
           <span>▸</span> SSH 登录信息
@@ -139,15 +143,16 @@
             <span class="cloudssh-tab-dot" :class="`is-${tab.state || 'offline'}`"></span>
             <span class="cloudssh-tab-label">{{ tabLabel(tab.host) }}</span>
           </button>
-          <button type="button" class="cloudssh-tab-close" title="关闭标签" aria-label="关闭标签" @click.stop="closeTab(tab.key)">×</button>
+          <button v-if="!guest" type="button" class="cloudssh-tab-close" title="关闭标签" aria-label="关闭标签" @click.stop="closeTab(tab.key)">×</button>
         </div>
-        <button type="button" class="cloudssh-tab-add" title="打开新标签" aria-label="打开新标签" @click="showHostPicker = !showHostPicker">＋</button>
+        <button v-if="!guest" type="button" class="cloudssh-tab-add" title="打开新标签" aria-label="打开新标签" @click="showHostPicker = !showHostPicker">＋</button>
       </div>
       <p class="cloudssh-tab-hint">
-        <template v-if="tabs.length">每个标签保持独立的 SSH 会话、SFTP 与 AI 对话；切换标签不会断开连接或重置各标签自己的 Auto 倒计时。点击 ＋ 可打开其他已保存主机的标签。</template>
+        <template v-if="guest">访客模式：仅展示终端页面，不会自动连接，也不能发送命令。</template>
+        <template v-else-if="tabs.length">每个标签保持独立的 SSH 会话、SFTP 与 AI 对话；切换标签不会断开连接或重置各标签自己的 Auto 倒计时。点击 ＋ 可打开其他已保存主机的标签。</template>
         <template v-else>当前没有打开的终端标签。点击上方主机行的「终端」按钮，或点击「＋」选择已保存的 SSH 主机打开第一个标签。</template>
       </p>
-      <div v-if="showHostPicker" class="cloudssh-tab-picker">
+      <div v-if="!guest && showHostPicker" class="cloudssh-tab-picker">
         <div class="cloudssh-picker-head">
           <strong>打开 SSH 标签</strong>
           <button type="button" class="btn btn-sm" @click="showHostPicker = false">关闭</button>
@@ -177,12 +182,13 @@
         :active="tab.key === activeTabKey"
         :ai-config="aiConfig"
         :save-host-payload="saveHostPayload"
+        :guest="guest"
         @state="setTabState(tab.key, $event)"
         @host-saved="loadHosts()"
       />
     </div>
 
-    <div class="settings-section cloudssh-collapse-section cloudssh-snippets-panel">
+    <div v-if="!guest" class="settings-section cloudssh-collapse-section cloudssh-snippets-panel">
       <div class="section-header-row">
         <button type="button" class="section-title section-title-inline cloudssh-collapse-toggle" :aria-expanded="snippetsOpen" @click="toggleSnippets">
           <span class="cloudssh-collapse-arrow" :class="{ open: snippetsOpen }">▸</span> 命令片段
@@ -254,7 +260,8 @@ const props = defineProps({
   apiIndex: { type: Number, default: 0 },
   server: { type: Object, required: true },
   show: { type: Boolean, default: true },
-  servers: { type: Array, default: () => [] }
+  servers: { type: Array, default: () => [] },
+  guest: { type: Boolean, default: false }
 })
 const emit = defineEmits(['close'])
 
@@ -629,7 +636,31 @@ async function removeSnippet(snippet) {
   }
 }
 
+function openGuestPreview() {
+  if (tabs.value.length) return
+  const ip = props.server?.ip_v6 && props.server.ip_v6 !== '0'
+    ? props.server.ip_v6
+    : (props.server?.ip_v4 && props.server.ip_v4 !== '0' ? props.server.ip_v4 : '***')
+  openTerminal({
+    id: 'guest-preview',
+    server_id: props.server?.id || '',
+    name: `${props.server?.name || '服务器'} · 访客预览`,
+    host: ip,
+    port: 22,
+    username: 'guest',
+    auth_method: 'password',
+    has_secret: false,
+    transport_type: 'direct'
+  })
+}
+
 onMounted(() => {
+  if (props.guest) {
+    featureFlags.value = { enabled: true, sftp: true, ai: false, mcp: true }
+    setMessage('访客模式：仅展示终端页面，不会建立 SSH 连接')
+    openGuestPreview()
+    return
+  }
   loadFeatureFlags().then(async () => {
     if (!featureFlags.value.enabled) {
       setMessage('WebSSH 已在 Worker 变量中被关闭（WEBSSH_ENABLED=false），请在 Cloudflare Dashboard 将其改为 true 或删除该变量（默认开启）后重试。', 'error')

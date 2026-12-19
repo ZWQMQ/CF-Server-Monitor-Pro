@@ -943,8 +943,17 @@ async function handleSendTestNotificationAction({ data }) {
   }
 }
 
-async function handleDdnsListAction({ env, sys }) {
+async function handleDdnsListAction({ request, env, sys }) {
   const overview = await listDdnsOverview(env, sys);
+  if (await isGuestSession(request, env, sys) && Array.isArray(overview?.items)) {
+    overview.items = overview.items.map(item => ({
+      ...item,
+      current_ipv4: maskIpAddress(item.current_ipv4),
+      current_ipv6: maskIpAddress(item.current_ipv6),
+      last_synced_ipv4: maskIpAddress(item.last_synced_ipv4),
+      last_synced_ipv6: maskIpAddress(item.last_synced_ipv6)
+    }));
+  }
   return createSuccessResponse({
     success: true,
     ...overview
@@ -1170,7 +1179,7 @@ export async function handleAdminAPI(request, env, sys, loadFullSettings = null,
     }
 
     const guest = await isGuestSession(request, env, sys);
-    if (guest && !['get_settings', 'list'].includes(data.action)) {
+    if (guest && !['get_settings', 'list', 'api_token_list', 'audit_log_list', 'ddns_list'].includes(data.action)) {
       return createErrorResponse(new AppError('guestReadOnly', 403), false);
     }
 

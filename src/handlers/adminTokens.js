@@ -1,6 +1,7 @@
-import { validateCredentials } from '../middleware/auth.js';
+import { isGuestSession, validateCredentials } from '../middleware/auth.js';
 import { extractClientIp } from '../middleware/apiToken.js';
 import { createSuccessResponse, createBadRequestResponse } from '../utils/errors.js';
+import { maskIpAddress } from '../utils/privacy.js';
 import {
   createApiToken,
   deleteApiToken,
@@ -30,12 +31,16 @@ export async function handleApiTokenAdminAction({ request, env, sys, data }) {
 
   if (action === 'api_token_list') {
     const tokens = await listApiTokens(env.DB);
+    const guest = await isGuestSession(request, env, sys);
+    const visibleTokens = guest
+      ? tokens.map(token => ({ ...token, last_used_ip: maskIpAddress(token.last_used_ip) }))
+      : tokens;
     const envKeyConfigured = Boolean(
       typeof env?.MCP_API_KEY === 'string' && env.MCP_API_KEY.trim().length >= 16
     );
     return createSuccessResponse({
       success: true,
-      tokens,
+      tokens: visibleTokens,
       env_key_configured: envKeyConfigured
     });
   }
@@ -46,9 +51,13 @@ export async function handleApiTokenAdminAction({ request, env, sys, data }) {
       action: data?.filter_action ?? '',
       targetType: data?.target_type ?? ''
     });
+    const guest = await isGuestSession(request, env, sys);
+    const visibleLogs = guest
+      ? logs.map(log => ({ ...log, ip: maskIpAddress(log.ip) }))
+      : logs;
     return createSuccessResponse({
       success: true,
-      logs
+      logs: visibleLogs
     });
   }
 
