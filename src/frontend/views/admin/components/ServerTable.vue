@@ -1,6 +1,6 @@
 <template>
-  <div id="tab-servers" class="tab-content" :class="{ active: activeTab === 'servers' }">
-    <div v-if="!guest" class="alert alert-info alert-stack">
+  <div id="tab-servers" class="tab-content" :class="[{ active: activeTab === 'servers' }, { 'guest-mode': guest }]">
+    <div class="alert alert-info alert-stack">
       <div class="alert-line">
         <span>{{ trans.installCommand }}</span>
         <HelpTooltip>
@@ -9,10 +9,10 @@
       </div>
     </div>
 
-    <div v-if="!guest" class="toolbar">
-      <input type="text" v-model="newServerName" class="toolbar-input" :placeholder="'> ' + trans.serverName + '...'">
+    <div class="toolbar">
+      <input type="text" v-model="newServerName" class="toolbar-input" :disabled="guest" :placeholder="'> ' + trans.serverName + '...'">
       <div class="toolbar-select-wrapper">
-        <select v-model="selectedServerGroup" class="toolbar-select">
+        <select v-model="selectedServerGroup" class="toolbar-select" :disabled="guest">
           <option v-for="group in serverGroupOptions" :key="group.value" :value="group.value">{{ group.label }}</option>
           <option :value="CUSTOM_SERVER_GROUP_VALUE">{{ trans.custom || 'Custom' }}</option>
         </select>
@@ -21,29 +21,30 @@
           type="text"
           v-model="newServerGroup"
           class="toolbar-select toolbar-custom-input"
+          :disabled="guest"
           :placeholder="trans.default || 'Default'"
         >
-        <button v-if="newServerGroup" @click="newServerGroup = ''" class="toolbar-select-clear" aria-label="Clear">✕</button>
+        <button v-if="newServerGroup" @click="newServerGroup = ''" class="toolbar-select-clear" aria-label="Clear" :disabled="guest">✕</button>
       </div>
-      <button @click="$emit('add-server')" class="btn btn-primary">+ {{ trans.addServer }}</button>
-      <button @click="$emit('auto-discovery-cmd')" class="btn">🤖 {{ trans.autoAdd }}</button>
+      <button @click="$emit('add-server')" class="btn btn-primary" :disabled="guest">+ {{ trans.addServer }}</button>
+      <button @click="$emit('auto-discovery-cmd')" class="btn" :disabled="guest">🤖 {{ trans.autoAdd }}</button>
     </div>
 
-    <div v-if="!guest" class="batch-actions">
-      <button @click="$emit('batch-edit')" class="btn btn-blue" :disabled="selectedServers.length === 0">✏️ {{ trans.batchEdit }}</button>
-      <button @click="$emit('batch-delete')" class="btn btn-red">🗑 {{ trans.batchDelete }}</button>
-      <button @click="$emit('toggle-select-all')" class="btn">☐ {{ trans.toggleAll }}</button>
-      <button @click="$emit('refresh-cache')" class="btn" :disabled="cacheRefreshing">{{ cacheRefreshing ? '⏳' : '🔄' }} {{ trans.refreshCache }}</button>
+    <div class="batch-actions">
+      <button @click="$emit('batch-edit')" class="btn btn-blue" :disabled="guest || selectedServers.length === 0">✏️ {{ trans.batchEdit }}</button>
+      <button @click="$emit('batch-delete')" class="btn btn-red" :disabled="guest">🗑 {{ trans.batchDelete }}</button>
+      <button @click="$emit('toggle-select-all')" class="btn" :disabled="guest">☐ {{ trans.toggleAll }}</button>
+      <button @click="$emit('refresh-cache')" class="btn" :disabled="guest || cacheRefreshing">{{ cacheRefreshing ? '⏳' : '🔄' }} {{ trans.refreshCache }}</button>
     </div>
 
     <div class="table-wrapper">
       <table class="terminal-table">
         <thead>
           <tr>
-            <th v-if="!guest" class="table-center-cell col-width-35">
+            <th class="table-center-cell col-width-35">
               <HelpTooltip :text="trans.dragSort" />
             </th>
-            <th v-if="!guest" class="col-width-30"><input type="checkbox" id="select-all" @change="$emit('select-all', $event)" class="checkbox-accent-green"></th>
+            <th class="col-width-30"><input type="checkbox" id="select-all" :disabled="guest" @change="$emit('select-all', $event)" class="checkbox-accent-green"></th>
             <th>{{ trans.hostname.toUpperCase() }}</th>
             <th>IP</th>
             <th>{{ trans.group.toUpperCase() }}</th>
@@ -55,12 +56,12 @@
             <th>{{ trans.traffic.toUpperCase() }}</th>
             <th>{{ trans.agentVersion.toUpperCase() }}</th>
             <th>{{ trans.status.toUpperCase() }}</th>
-            <th v-if="!guest">{{ trans.actions.toUpperCase() }}</th>
+            <th>{{ trans.actions.toUpperCase() }}</th>
           </tr>
         </thead>
         <tbody>
           <tr v-if="servers.length === 0">
-            <td :colspan="guest ? 11 : 14" class="empty-state"><span class="empty-icon">📦</span> {{ trans.noServers }}</td>
+            <td colspan="14" class="empty-state"><span class="empty-icon">📦</span> {{ trans.noServers }}</td>
           </tr>
           <tr
             v-for="server in servers"
@@ -70,16 +71,15 @@
             :data-server-id="server.id"
           >
             <td
-              v-if="!guest"
               class="drag-handle table-center-cell"
               :aria-label="trans.dragSort"
               draggable="false"
-              @pointerdown="handlePointerDown($event, server.id)"
+              @pointerdown="!guest && handlePointerDown($event, server.id)"
               @pointermove="handlePointerMove"
               @pointerup="handlePointerUp"
               @pointercancel="handlePointerCancel"
             >⋮⋮</td>
-            <td v-if="!guest" class="table-center-cell"><input type="checkbox" class="server-checkbox" :value="server.id" :checked="selectedServers.includes(server.id)" @change="$emit('toggle-server', server.id)"></td>
+            <td class="table-center-cell"><input type="checkbox" class="server-checkbox" :disabled="guest" :value="server.id" :checked="selectedServers.includes(server.id)" @change="$emit('toggle-server', server.id)"></td>
             <td>
               <div class="server-info">
                 <span v-if="server.region && server.region !== 'xx'" class="country-os-icons">
@@ -106,7 +106,7 @@
                   :key="ipItem.copyField"
                   class="server-ip-line"
                   :class="{ 'spec-copied': isSpecCopied(server, ipItem.copyField) }"
-                  @click.stop="emitCopySpec(server, ipItem.copyField, ipItem.address)"
+                  @click.stop="!guest && emitCopySpec(server, ipItem.copyField, ipItem.address)"
                 >
                   <span class="server-ip-value">{{ ipItem.address }}</span>
                 </span>
@@ -124,14 +124,14 @@
               <span
                 class="note-text"
                 :class="{ 'note-copied': copiedNoteServerId === server.id }"
-                @click.stop="$emit('copy-note', server)"
+                @click.stop="!guest && $emit('copy-note', server)"
               >{{ server.note || '-' }}</span>
             </td>
             <td>
               <span
                 class="spec-text"
                 :class="{ 'spec-copied': isSpecCopied(server, 'price') }"
-                @click.stop="emitCopySpec(server, 'price', formatServerPrice(server))"
+                @click.stop="!guest && emitCopySpec(server, 'price', formatServerPrice(server))"
               >{{ formatServerPrice(server) }}</span>
             </td>
             <td><span class="date-text">{{ server.expire_date || '-' }}</span></td>
@@ -144,26 +144,26 @@
               <span
                 class="spec-text"
                 :class="{ 'spec-copied': isSpecCopied(server, 'traffic_limit') }"
-                @click.stop="emitCopySpec(server, 'traffic_limit', server.traffic_limit ? formatBytes(server.traffic_limit * 1024 * 1024 * 1024) : '')"
+                @click.stop="!guest && emitCopySpec(server, 'traffic_limit', server.traffic_limit ? formatBytes(server.traffic_limit * 1024 * 1024 * 1024) : '')"
               >{{ server.traffic_limit ? formatBytes(server.traffic_limit * 1024 * 1024 * 1024) : '-' }}</span>
             </td>
             <td>
               <span
                 class="spec-text"
                 :class="[getAgentVersionClass(server.agent_version), { 'spec-copied': isSpecCopied(server, 'agent_version') }]"
-                @click.stop="emitCopySpec(server, 'agent_version', server.agent_version)"
+                @click.stop="!guest && emitCopySpec(server, 'agent_version', server.agent_version)"
               >{{ server.agent_version || '●' }}</span>
             </td>
             <td>
               <span :style="{ color: server.is_online ? 'var(--accent-green)' : 'var(--accent-red)' }" class="font-bold">{{ (server.is_online ? '● ' + trans.online : '● ' + trans.offline).toUpperCase() }}</span>
             </td>
-            <td v-if="!guest">
+            <td>
               <div class="action-group">
                 <div class="action-btns">
-                  <button @click="$emit('copy-cmd', server.id)" class="btn btn-icon btn-green" :aria-label="trans.copy">{{ copiedServerId === server.id ? '✅' : '📋' }}</button>
-                  <button @click="$emit('edit', server)" class="btn btn-icon btn-blue" :aria-label="trans.edit">✏️</button>
-                  <button @click="$emit('terminal', server)" class="btn btn-icon btn-green" :aria-label="trans.cloudsshTerminal || 'Terminal'">🖥️</button>
-                  <button @click="$emit('delete', server.id)" class="btn btn-icon btn-red" :aria-label="trans.delete">🗑️</button>
+                  <button @click="$emit('copy-cmd', server.id)" class="btn btn-icon btn-green" :disabled="guest" :aria-label="trans.copy">{{ copiedServerId === server.id ? '✅' : '📋' }}</button>
+                  <button @click="$emit('edit', server)" class="btn btn-icon btn-blue" :disabled="guest" :aria-label="trans.edit">✏️</button>
+                  <button @click="$emit('terminal', server)" class="btn btn-icon btn-green" :disabled="guest" :aria-label="trans.cloudsshTerminal || 'Terminal'">🖥️</button>
+                  <button @click="$emit('delete', server.id)" class="btn btn-icon btn-red" :disabled="guest" :aria-label="trans.delete">🗑️</button>
                 </div>
               </div>
             </td>
@@ -478,3 +478,14 @@ const getServerQuery = () => props.selectedApiIndex ? `?apiIndex=${props.selecte
 // 详情页是公开页面，走域名根路径入口 /#/server/:id
 const getServerDetailHref = (server) => `/#/server/${encodeURIComponent(server.id)}${getServerQuery()}`
 </script>
+
+<style scoped>
+.guest-mode .drag-handle,
+.guest-mode .server-checkbox,
+.guest-mode .server-ip-line,
+.guest-mode .spec-text,
+.guest-mode .note-text {
+  pointer-events: none;
+  cursor: default;
+}
+</style>

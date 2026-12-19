@@ -94,21 +94,21 @@
             @click="activeTab = 'settings'"
           >{{ trans.settings }}</button>
           <button
-            v-if="!isGuest"
             class="tab-btn"
             :class="{ active: activeTab === 'apiMcp' }"
+            :disabled="isGuest"
             @click="activeTab = 'apiMcp'"
           >{{ trans.apiMcpService }}</button>
           <button
-            v-if="!isGuest"
             class="tab-btn"
             :class="{ active: activeTab === 'database' }"
+            :disabled="isGuest"
             @click="activeTab = 'database'"
           >{{ trans.dbManagement }}</button>
           <button
-            v-if="!isGuest"
             class="tab-btn"
             :class="{ active: activeTab === 'themeStore' }"
+            :disabled="isGuest"
             @click="activeTab = 'themeStore'"
           >{{ trans.themeStore }}</button>
         </div>

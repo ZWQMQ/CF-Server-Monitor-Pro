@@ -15,6 +15,7 @@ import { scheduleAgentConfigChanged, scheduleAgentReportModeChanged } from '../u
 import { detectBillingCycle, detectCurrencySymbol, normalizeBillingCycle, normalizeCurrency, normalizePrice, renewExpireDateIfNeeded } from '../utils/serverBilling.js';
 import { THEME_PREVIEW_AUTH_TTL_SECONDS } from '../utils/config.js';
 import { parseFrameAncestorOrigins } from '../utils/csp.js';
+import { maskIpAddress } from '../utils/privacy.js';
 import { handlePasskeyAction } from './passkey.js';
 import { handleApiTokenAdminAction } from './adminTokens.js';
 import {
@@ -729,7 +730,27 @@ async function handleSaveThemeOptionsAction({ env, sys, data }) {
   });
 }
 
-async function handleListAction({ env, data }) {
+function maskGuestServerItem(server) {
+  const item = { ...server };
+  item.ip_v4 = maskIpAddress(item.ip_v4);
+  item.ip_v6 = maskIpAddress(item.ip_v6);
+  if (item.ddns) {
+    item.ddns = {
+      ...item.ddns,
+      last_synced_ipv4: maskIpAddress(item.ddns.last_synced_ipv4),
+      last_synced_ipv6: maskIpAddress(item.ddns.last_synced_ipv6)
+    };
+  }
+  if (item.asset_meta) {
+    item.asset_meta = {
+      ...item.asset_meta,
+      ssh_host: item.asset_meta.ssh_host ? '***' : ''
+    };
+  }
+  return item;
+}
+
+async function handleListAction({ request, env, sys, data }) {
   // 管理后台「刷新缓存」会带 refresh: true，跳过本 isolate 的 120 秒列表缓存直接读 D1
   if (data?.refresh === true) {
     clearServersListCache();
@@ -833,9 +854,14 @@ async function handleListAction({ env, data }) {
     stats.avg_cpu = (stats.total_cpu / stats.online).toFixed(2);
   }
 
+  const guest = await isGuestSession(request, env, sys);
+  const serversForResponse = guest
+    ? serversWithStatus.map(maskGuestServerItem)
+    : serversWithStatus;
+
   return createSuccessResponse({
     success: true,
-    servers: serversWithStatus,
+    servers: serversForResponse,
     stats
   });
 }

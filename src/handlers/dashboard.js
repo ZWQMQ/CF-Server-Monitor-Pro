@@ -1,4 +1,4 @@
-import { checkAuth, hasAppPasswordAccess, simpleAuthResponse } from '../middleware/auth.js';
+import { checkAuth, hasAppPasswordAccess, isGuestSession, simpleAuthResponse } from '../middleware/auth.js';
 import { getDashboardLatencyHistory, getLatestMetrics, getLatestMetricsForAllServers } from '../database/schema.js';
 import { getAllServers, getServerDetail } from '../utils/cache.js';
 import { mergeMetricsIntoServer, coerceNumericMetricFields } from '../utils/metrics.js';
@@ -10,6 +10,7 @@ import {
   getWorkerLatestReportUpdates
 } from '../utils/latestReportCache.js';
 import { markFrontendRealtimeActive } from '../utils/realtimeBroadcastGate.js';
+import { maskIpAddress } from '../utils/privacy.js';
 import {
   DASHBOARD_LATENCY_WINDOW_HOURS,
   DASHBOARD_LATENCY_WINDOW_POINTS,
@@ -48,7 +49,7 @@ function toRealIpAddress(value) {
   return raw;
 }
 
-function normalizePublicIpFields(item, ensureFields = true, { includeRealIp = false } = {}) {
+function normalizePublicIpFields(item, ensureFields = true, { includeRealIp = false, maskRealIp = false } = {}) {
   const rawV4 = item.ip_v4;
   const rawV6 = item.ip_v6;
   if (ensureFields || Object.prototype.hasOwnProperty.call(item, 'ip_v4')) {
@@ -57,29 +58,29 @@ function normalizePublicIpFields(item, ensureFields = true, { includeRealIp = fa
   if (ensureFields || Object.prototype.hasOwnProperty.call(item, 'ip_v6')) {
     item.ip_v6 = toPublicIpReachability(rawV6);
   }
-  if (includeRealIp) {
+  if (includeRealIp || maskRealIp) {
     const v4Addr = toRealIpAddress(rawV4);
     const v6Addr = toRealIpAddress(rawV6);
-    if (v4Addr) item.ip_v4_address = v4Addr;
-    if (v6Addr) item.ip_v6_address = v6Addr;
+    if (v4Addr) item.ip_v4_address = maskRealIp ? maskIpAddress(v4Addr) : v4Addr;
+    if (v6Addr) item.ip_v6_address = maskRealIp ? maskIpAddress(v6Addr) : v6Addr;
   } else {
     delete item.ip_v4_address;
     delete item.ip_v6_address;
   }
   for (const field of ['data', 'payload', 'metrics']) {
     if (item[field] && typeof item[field] === 'object' && !Array.isArray(item[field])) {
-      item[field] = normalizePublicIpFields({ ...item[field] }, false, { includeRealIp });
+      item[field] = normalizePublicIpFields({ ...item[field] }, false, { includeRealIp, maskRealIp });
     }
   }
   return item;
 }
 
-function withoutPrivateServerFields(server, { includeRealIp = false } = {}) {
+function withoutPrivateServerFields(server, { includeRealIp = false, maskRealIp = false } = {}) {
   const item = { ...server };
   delete item.bandwidth;
   delete item.note;
   delete item.auto_update;
-  return normalizePublicIpFields(item, true, { includeRealIp });
+  return normalizePublicIpFields(item, true, { includeRealIp, maskRealIp });
 }
 
 function normalizeLatestReportSample(sample) {
@@ -199,6 +200,7 @@ async function getRealtimeStateForServers(env, serverIds) {
 
 export async function handleServerAPI(request, env, sys) {
   const isLoggedIn = await checkAuth(request, env, sys);
+  const isGuest = await isGuestSession(request, env, sys);
   // App 口令只放宽可见范围（私有站点、隐藏服务器），与登录态等价，不涉及管理操作。
   const canViewPrivate = isLoggedIn || hasAppPasswordAccess(request, sys);
   
@@ -225,11 +227,15 @@ export async function handleServerAPI(request, env, sys) {
     long_history_points: Number(normalizeLongHistoryPoints(sys.long_history_points))
   };
   
-  return createSuccessResponse(omitNullLossProbeFields(withoutPrivateServerFields(server, { includeRealIp: isLoggedIn })));
+  return createSuccessResponse(omitNullLossProbeFields(withoutPrivateServerFields(server, {
+    includeRealIp: isLoggedIn && !isGuest,
+    maskRealIp: isGuest
+  })));
 }
 
 export async function handleServersAPI(request, env, sys) {
   const isLoggedIn = await checkAuth(request, env, sys);
+  const isGuest = await isGuestSession(request, env, sys);
   const canViewPrivate = isLoggedIn || hasAppPasswordAccess(request, sys);
   
   if (sys.is_public !== 'true' && !canViewPrivate) {
@@ -237,7 +243,10 @@ export async function handleServersAPI(request, env, sys) {
   }
   markFrontendRealtimeActive();
   
-  const results = (await getAllServers(env.DB, canViewPrivate)).map(s => withoutPrivateServerFields(s, { includeRealIp: isLoggedIn }));
+  const results = (await getAllServers(env.DB, canViewPrivate)).map(s => withoutPrivateServerFields(s, {
+    includeRealIp: isLoggedIn && !isGuest,
+    maskRealIp: isGuest
+  }));
   const shouldIncludeLatencyHistory = sys.show_three_net_details === 'true';
   
   const serverIds = results.map(server => server.id).filter(Boolean);
@@ -264,7 +273,10 @@ export async function handleServersAPI(request, env, sys) {
       isOnline = (now - latestMetrics.timestamp) < 300000;
       mergeMetricsIntoServer(server, latestMetrics);
     }
-    normalizePublicIpFields(server, true, { includeRealIp: isLoggedIn });
+    normalizePublicIpFields(server, true, {
+      includeRealIp: isLoggedIn && !isGuest,
+      maskRealIp: isGuest
+    });
     
     if (isOnline) {
       globalOnline++;
