@@ -6161,7 +6161,8 @@ body.mikus-theme .mikus-stats-mascot-img {
 
 .cloudssh-main-grid.is-terminal-visible.has-ai {
     grid-template-columns: minmax(0, 7fr) minmax(280px, 3fr);
-    align-items: stretch;
+    /* 右侧 AI 面板可能因授权命令/长对话变高，不能反过来拉伸左侧 SSH 终端 */
+    align-items: start;
 }
 
 .cloudssh-main-grid .cloudssh-terminal-section,
