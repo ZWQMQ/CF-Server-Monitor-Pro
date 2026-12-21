@@ -1,7 +1,7 @@
 <template>
   <div class="cloudssh-session-pane">
     <fieldset :disabled="guest" style="border: 0; margin: 0; padding: 0; min-width: 0;">
-    <div class="cloudssh-main-grid is-terminal-visible" :class="{ 'has-ai': featureFlags.ai && terminalConnected }">
+    <div class="cloudssh-main-grid is-terminal-visible" :class="{ 'has-ai': featureFlags.ai }">
       <div ref="terminalSectionEl" class="settings-section cloudssh-terminal-section">
         <div class="section-header-row">
           <div class="section-title section-title-inline">
@@ -29,7 +29,7 @@
         </p>
       </div>
 
-      <div v-if="featureFlags.ai && terminalConnected" class="settings-section cloudssh-ai-section">
+      <div v-if="featureFlags.ai" class="settings-section cloudssh-ai-section">
         <div class="section-header-row">
           <div class="section-title section-title-inline">
             <span>▸</span> AI 运维助手
@@ -45,6 +45,9 @@
         </div>
         <p class="cloudssh-hint">
           AI 运维助手会读取当前终端最近输出并自动执行命令。「普通模式」下高危命令会暂停并等待你明确授权；「Auto 模式」下高危命令会显示 5 秒确认倒计时，倒计时结束自动批准（也可立即允许或拒绝）。切换 SSH 标签不会中断各标签自己的倒计时。
+        </p>
+        <p v-if="!terminalConnected" class="cloudssh-hint">
+          当前尚未连接 SSH 终端；连接后 AI 助手才能读取终端输出并执行命令。
         </p>
         <p v-if="aiConfig.loaded && !aiConfig.configured" class="cloudssh-message is-error">
           {{ aiConfig.error || 'AI 运维助手尚未配置：请在 Worker 变量设置 AI_API_BASE、AI_API_KEY、AI_MODEL。' }}
