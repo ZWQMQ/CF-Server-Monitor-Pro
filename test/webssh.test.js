@@ -454,6 +454,95 @@ test('AI 运维助手：两种模式的高危命令都先发确认，等待前�
   }
 });
 
+test('AI agent retries 429 after tool call', async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return new Response(JSON.stringify({
+        output: [{
+          type: 'function_call', id: 'fc-429', call_id: 'call-429', name: 'execute_command',
+          arguments: JSON.stringify({ command: 'docker ps', reason: 'check docker status' })
+        }]
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (calls === 2) {
+      return new Response(JSON.stringify({
+        error: { message: 'model temporarily unavailable (request id: test-429)' }
+      }), {
+        status: 429,
+        headers: { 'Content-Type': 'application/json', 'Retry-After': '0.001' }
+      });
+    }
+    return new Response(JSON.stringify({
+      output: [{
+        type: 'message', role: 'assistant',
+        content: [{ type: 'output_text', text: 'docker is running' }]
+      }]
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+
+  const frames = [];
+  const executed = [];
+  const ctx = { ai: createAiState(), terminalContext: new TerminalContext(), aiRunSeq: 0 };
+  await runAiAgent({
+    ctx,
+    env: { AI_API_BASE: 'https://api.example.com/v1', AI_API_KEY: 'test-key', AI_MODEL: 'test-model' },
+    ws: {},
+    message: 'check docker status',
+    mode: 'confirm_risky',
+    getFeatureFlags: () => ({ ai: true }),
+    sendJson: (_ws, payload) => frames.push(payload),
+    executeCommand: async (command) => {
+      executed.push(command);
+      return { ok: true, output: 'CONTAINER ID', exitCode: 0 };
+    }
+  });
+
+  assert.equal(calls, 3);
+  assert.deepEqual(executed, ['docker ps']);
+  assert.ok(frames.some((frame) => frame.type === 'ai_message' && frame.content === 'docker is running'));
+  assert.ok(!frames.some((frame) => frame.type === 'ai_error'));
+});
+
+test('AI agent reports retries after persistent 429', async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return new Response(JSON.stringify({
+      error: { message: 'model temporarily unavailable (request id: test-429)' }
+    }), {
+      status: 429,
+      headers: { 'Content-Type': 'application/json', 'Retry-After': '0.001' }
+    });
+  };
+
+  const frames = [];
+  const ctx = { ai: createAiState(), terminalContext: new TerminalContext(), aiRunSeq: 0 };
+  await runAiAgent({
+    ctx,
+    env: { AI_API_BASE: 'https://api.example.com/v1', AI_API_KEY: 'test-key', AI_MODEL: 'test-model' },
+    ws: {},
+    message: 'hello',
+    mode: 'confirm_risky',
+    getFeatureFlags: () => ({ ai: true }),
+    sendJson: (_ws, payload) => frames.push(payload),
+    executeCommand: async () => ({ ok: true, output: '', exitCode: 0 })
+  });
+
+  assert.equal(calls, 4);
+  const errorFrame = frames.find((frame) => frame.type === 'ai_error');
+  assert.ok(errorFrame);
+  assert.match(errorFrame.message, /HTTP 429/);
+  assert.match(errorFrame.message, /已重试 3 次/);
+});
+
 test('Pro WebSSH 前端提供多标签独立会话、普通模式/Auto 模式与 5 秒倒计时', async () => {
   const fs = await import('node:fs');
   const parent = fs.readFileSync(new URL('../src/frontend/views/admin/components/ServerTerminalModal.vue', import.meta.url), 'utf8');
