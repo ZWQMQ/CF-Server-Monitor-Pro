@@ -12,6 +12,44 @@ import { isBlockedCommand, needsConfirmation } from './aiSafety.js';
 
 const MAX_TERMINAL_CONTEXT_CHARS = 50000;
 const MAX_TOOL_STEPS = 8;
+const AI_RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
+const AI_MAX_RETRIES = 3;
+const AI_RETRY_BASE_DELAY_MS = 2000;
+const AI_RETRY_MAX_DELAY_MS = 30000;
+
+function aiRetryDelayMs(response, attempt) {
+  const value = response?.headers?.get?.('retry-after');
+  if (value) {
+    const seconds = Number(value);
+    if (Number.isFinite(seconds) && seconds > 0) {
+      return Math.min(seconds * 1000, AI_RETRY_MAX_DELAY_MS);
+    }
+    const at = Date.parse(value);
+    if (Number.isFinite(at)) {
+      return Math.min(Math.max(at - Date.now(), 0), AI_RETRY_MAX_DELAY_MS);
+    }
+  }
+  return Math.min(AI_RETRY_BASE_DELAY_MS * (2 ** attempt), AI_RETRY_MAX_DELAY_MS);
+}
+
+function aiSleep(ms, signal) {
+  if (signal?.aborted) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const cleanup = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener?.('abort', onAbort);
+    };
+    const onAbort = () => {
+      cleanup();
+      resolve(false);
+    };
+    const timer = setTimeout(() => {
+      cleanup();
+      resolve(true);
+    }, ms);
+    signal?.addEventListener?.('abort', onAbort, { once: true });
+  });
+}
 
 export class TerminalContext {
   constructor() {
@@ -276,26 +314,39 @@ export async function runAiAgent({ ctx, env, ws, message, mode: rawMode, getFeat
         store: false
       };
       let response;
-      try {
-        response = await fetch(config.responsesUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${config.apiKey}`
-          },
-          body: JSON.stringify(body),
-          signal: controller.signal
-        });
-      } catch (error) {
-        if (controller.signal.aborted) break;
-        throw new Error(`请求 AI 服务失败: ${error?.message || error}`);
+      let retries = 0;
+      for (;;) {
+        try {
+          response = await fetch(config.responsesUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${config.apiKey}`
+            },
+            body: JSON.stringify(body),
+            signal: controller.signal
+          });
+        } catch (error) {
+          if (controller.signal.aborted) break;
+          throw new Error(`请求 AI 服务失败: ${error?.message || error}`);
+        }
+        if (response.ok || !AI_RETRYABLE_STATUSES.has(response.status) || retries >= AI_MAX_RETRIES) break;
+        const delay = aiRetryDelayMs(response, retries);
+        try { await response.body?.cancel?.(); } catch (_) {}
+        if (!(await aiSleep(delay, controller.signal))) {
+          response = null;
+          break;
+        }
+        retries += 1;
       }
+      if (!response || controller.signal.aborted) break;
       const rawText = await response.text();
       let data = null;
       try { data = rawText ? JSON.parse(rawText) : null; } catch (_) { data = null; }
       if (!response.ok) {
         const detail = String(data?.error?.message || data?.message || rawText || '').slice(0, 300);
-        throw new Error(`AI 服务返回错误 (HTTP ${response.status})${detail ? `: ${detail}` : ''}`);
+        const retryNote = retries > 0 ? `，已重试 ${retries} 次` : '';
+        throw new Error(`AI 服务返回错误 (HTTP ${response.status}${retryNote})${detail ? `: ${detail}` : ''}`);
       }
       if (!data || typeof data !== 'object') throw new Error('AI 服务返回了无效的 JSON');
 
