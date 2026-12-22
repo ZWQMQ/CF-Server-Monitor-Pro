@@ -52,10 +52,34 @@ test('resource alert AI prompt contains alert metrics and server context', () =>
   const prompt = buildResourceAlertAiPrompt(alertNode);
   assert.match(prompt, /UT \| Polo/);
   assert.match(prompt, /CPU 负载告警/);
-  assert.match(prompt, /95%/);
-  assert.match(prompt, /90%/);
+  assert.match(prompt, /95\.0%/);
+  assert.match(prompt, /90\.0%/);
   assert.match(prompt, /窗口 5 分钟/);
   assert.doesNotMatch(prompt, /password|secret|token/i);
+});
+
+test('resource alert AI prompt converts network byte rates to Mbps', () => {
+  const node = {
+    ...alertNode,
+    rule: { ...alertNode.rule, id: 'net-rule', name: '网络告警', metric: 'netIn' },
+    alert: {
+      ...alertNode.alert,
+      metrics: [{
+        metric: 'netIn',
+        mode: 'average',
+        threshold: 12500000,
+        triggerValue: 25000000,
+        current: 25000000,
+        min: 1000000,
+        max: 30000000,
+        avg: 25000000
+      }]
+    }
+  };
+  const prompt = buildResourceAlertAiPrompt(node);
+  assert.match(prompt, /下行速度/);
+  assert.match(prompt, /200\.0 Mbps/);
+  assert.match(prompt, /100\.0 Mbps/);
 });
 
 test('resource alert AI text extraction supports Responses API shapes', () => {

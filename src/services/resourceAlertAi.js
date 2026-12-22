@@ -25,21 +25,33 @@ function isAiEnabled(env = {}) {
   return true;
 }
 
-function formatNumber(value, suffix = '') {
+function formatPercent(value) {
   const number = Number(value);
-  if (!Number.isFinite(number)) return '未知';
-  const rounded = Math.round(number * 100) / 100;
-  return `${rounded}${suffix}`;
+  if (!Number.isFinite(number)) return '0%';
+  return `${number.toFixed(number >= 10 ? 1 : 2)}%`;
+}
+
+function formatConnectionCount(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < 0) return '0';
+  return String(Math.round(number));
+}
+
+function formatMegabitsPerSecond(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) return '0 Mbps';
+  const mbps = number * 8 / 1000 / 1000;
+  return `${mbps >= 10 ? mbps.toFixed(1) : mbps.toFixed(2)} Mbps`;
 }
 
 function formatMetricValue(metric, value) {
   if (metric === 'cpu' || metric === 'ram' || metric === 'disk') {
-    return formatNumber(value, '%');
+    return formatPercent(value);
   }
   if (metric === 'tcpConn' || metric === 'udpConn') {
-    return formatNumber(value);
+    return formatConnectionCount(value);
   }
-  return formatNumber(value, ' Mbps');
+  return formatMegabitsPerSecond(value);
 }
 
 function metricLabel(metric) {
@@ -66,10 +78,10 @@ export function buildResourceAlertAiPrompt(input) {
     `最近负载：${server.load_avg || '未知'}`
   ];
   if (server.ram_total !== undefined || server.ram_used !== undefined) {
-    lines.push(`内存：${server.ram_used ?? '未知'} / ${server.ram_total ?? '未知'}`);
+    lines.push(`内存：${server.ram_used ?? '未知'} MB / ${server.ram_total ?? '未知'} MB`);
   }
   if (server.disk_total !== undefined || server.disk_used !== undefined) {
-    lines.push(`磁盘：${server.disk_used ?? '未知'} / ${server.disk_total ?? '未知'}`);
+    lines.push(`磁盘：${server.disk_used ?? '未知'} MB / ${server.disk_total ?? '未知'} MB`);
   }
   lines.push('', '告警规则与指标：');
 
