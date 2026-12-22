@@ -34,6 +34,7 @@ import {
   RESOURCE_ALERT_NOTIFICATION_SOFT_LIMIT
 } from '../utils/config.js';
 import { getNotificationMessages } from './notificationMessages.js';
+import { analyzeResourceAlertNodes } from './resourceAlertAi.js';
 
 const RESOURCE_ALERT_STATE_ACTIVE = 'active';
 const RESOURCE_ALERT_STATE_RECOVERED = 'recovered';
@@ -294,19 +295,20 @@ function formatConciseResourceMetric(metric, valueKey, messages) {
   return `${label} ${formatResourceMetricValue(metric, value)}`;
 }
 
-function buildGroupedResourceAlertEntries(nodes, valueKey, messages) {
+function buildGroupedResourceAlertEntries(nodes, valueKey, messages, aiInsights = null) {
   const groups = new Map();
 
   for (const item of Array.isArray(nodes) ? nodes : []) {
     const serverName = String(item?.server?.name || '').trim();
     if (!serverName) continue;
+    const serverId = String(item?.server?.id || '').trim();
 
     const sourceMetrics = item.alert?.metrics || item.metrics || [];
     if (!Array.isArray(sourceMetrics) || sourceMetrics.length === 0) continue;
 
     let group = groups.get(serverName);
     if (!group) {
-      group = { serverName, metrics: [], seen: new Set() };
+      group = { serverId, serverName, metrics: [], seen: new Set() };
       groups.set(serverName, group);
     }
 
@@ -320,10 +322,17 @@ function buildGroupedResourceAlertEntries(nodes, valueKey, messages) {
 
   return Array.from(groups.values())
     .filter(group => group.metrics.length > 0)
-    .map(group => ({
-      serverName: group.serverName,
-      text: `${group.serverName}  ${group.metrics.join('  ')}`
-    }));
+    .map(group => {
+      const insight = valueKey === 'triggerValue' && aiInsights
+        ? aiInsights.get?.(group.serverId) || aiInsights[group.serverId]
+        : '';
+      const text = `${group.serverName}  ${group.metrics.join('  ')}`;
+      return {
+        serverId: group.serverId,
+        serverName: group.serverName,
+        text: insight ? `${text}\n🤖 AI 分析：${insight}` : text
+      };
+    });
 }
 
 function appendResourceAlertNotificationChunks(payloads, entries, options) {
@@ -363,12 +372,12 @@ function appendResourceAlertNotificationChunks(payloads, entries, options) {
   flush();
 }
 
-export function buildResourceAlertNotificationPayloads(alertNodes, recoveredNodes, settings = {}) {
+export function buildResourceAlertNotificationPayloads(alertNodes, recoveredNodes, settings = {}, aiInsights = null) {
   const messages = getNotificationMessages(settings);
   const payloads = [];
   appendResourceAlertNotificationChunks(
     payloads,
-    buildGroupedResourceAlertEntries(alertNodes, 'triggerValue', messages),
+    buildGroupedResourceAlertEntries(alertNodes, 'triggerValue', messages, aiInsights),
     {
       event: messages.events.resourceAlert,
       emoji: '❌'
@@ -1457,7 +1466,21 @@ export async function checkResourceAlerts(env, options = {}) {
       await saveResourceAlertState(db, configSignature, alertState, hadStoredState);
     }
 
-    const notificationPayloads = buildResourceAlertNotificationPayloads(alertNodes, recoveredNodes, siteSettings);
+    let aiInsights = null;
+    if (alertNodes.length > 0) {
+      try {
+        aiInsights = await analyzeResourceAlertNodes(env, alertNodes);
+      } catch (e) {
+        console.warn('[ResourceAlert] AI 分析失败:', e?.message || e);
+      }
+    }
+
+    const notificationPayloads = buildResourceAlertNotificationPayloads(
+      alertNodes,
+      recoveredNodes,
+      siteSettings,
+      aiInsights
+    );
     for (const payload of notificationPayloads) {
       const notificationError = await sendNotification(siteSettings, payload.msg, payload.context);
       if (notificationError) {
