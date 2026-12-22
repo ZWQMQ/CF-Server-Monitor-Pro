@@ -1,0 +1,30 @@
+name: Deploy Notify Relay Worker
+
+on:
+  push:
+    branches:
+      - dev
+      - guest
+    paths:
+      - 'relay/**'
+      - '.github/workflows/deploy-notify-relay.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Deploy relay worker
+        working-directory: relay
+        run: npx --yes wrangler@4 deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
