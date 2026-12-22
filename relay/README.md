@@ -20,18 +20,23 @@ UT (IPv6) → Cloudflare Workers（IPv4/IPv6 双栈）→ qyapi.weixin.qq.com
 
 ## 部署
 
-由 GitHub Actions 自动部署（`.github/workflows/deploy-notify-relay.yml`）：
+任选一种方式：
 
-- 复用仓库已有的 `CF_API_TOKEN` / `CF_ACCOUNT_ID` secrets
-- 只在 `dev` / `guest` 分支的 `relay/**` 或该 workflow 文件变更时触发
-- 部署后 URL 形如 `https://cfsm-notify-relay.<你的 workers.dev 子域>.workers.dev`
+1. 配置 GitHub 仓库 secrets `CF_API_TOKEN`（需 Workers Scripts:Edit 权限）和
+   `CF_ACCOUNT_ID` 后，推送 `relay/**` 到 `dev` / `guest`，由
+   `.github/workflows/deploy-notify-relay.yml` 自动部署（缺少 secrets 时任务会安全跳过）。
+2. 本机登录 Cloudflare 后手动部署：
 
-本地手动部署：
+   ```bash
+   cd relay
+   npx wrangler@4 login
+   npx wrangler@4 deploy
+   ```
 
-```bash
-cd relay
-npx wrangler@4 deploy
-```
+3. 在 Cloudflare Dashboard 新建 Worker，粘贴 `relay/worker.js` 代码，并在 Settings → Variables
+   中配置 `wrangler.toml` 里的 `ALLOWED_HOSTS` 和 `RELAY_TOKEN_SHA256`。
+
+部署后 URL 形如 `https://cfsm-notify-relay.<你的 workers.dev 子域>.workers.dev`。
 
 ## 使用（无需改 cfsmp 代码）
 
