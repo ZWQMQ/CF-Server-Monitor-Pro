@@ -10,7 +10,7 @@ A lightweight multi-server monitoring dashboard built on Cloudflare Workers, D1,
   <a href="README-en.md">English</a>
 </p>
 
-[![Workers](https://img.shields.io/badge/Workers-3.0.2--dev--2-f38020?style=flat-square&logo=cloudflare&logoColor=white)](version.json)
+[![Workers](https://img.shields.io/badge/Workers-3.0.2--dev--3-f38020?style=flat-square&logo=cloudflare&logoColor=white)](version.json)
 [![GitHub Stars](https://img.shields.io/github/stars/ZWQMQ/CF-Server-Monitor-Pro?style=flat-square&logo=github)](https://github.com/ZWQMQ/CF-Server-Monitor-Pro/stargazers)
 [![GitHub Forks](https://img.shields.io/github/forks/ZWQMQ/CF-Server-Monitor-Pro?style=flat-square&logo=github)](https://github.com/ZWQMQ/CF-Server-Monitor-Pro/forks)
 [![License](https://img.shields.io/badge/License-MIT-16a34a?style=flat-square)](#original-author-and-license)
@@ -35,7 +35,6 @@ A server monitoring dashboard on Cloudflare Workers: Agents report metrics one w
 | Command snippets | Categories, multi-line editing, one-click send; the list shows name and category only, the full command is visible when editing |
 | AI Ops Assistant | Reads terminal output and executes commands automatically; supports Normal mode (high-risk commands wait for explicit approval) and Auto mode (a 5-second countdown auto-approves high-risk commands, with immediate allow/deny), with independent timers per tab |
 | Resource alert AI analysis | When a resource alert fires, calls the configured AI (`AI_API_BASE` / `AI_API_KEY` / `AI_MODEL`) for a short cause analysis and troubleshooting tips, and appends it to the same alert notification; only new alerts are analyzed, at most 3 servers per batch, 15 s timeout, failures never block alerts; disable with `RESOURCE_ALERT_AI_ENABLED=false` |
-| Notification relay Worker | `relay/` provides an optional Cloudflare Worker for nodes with IPv6-only egress to relay notifications (e.g. WeCom webhooks); protected by an `ALLOWED_HOSTS` allowlist and a path token; see [relay/README.md](relay/README.md) |
 | Per-server tokens | API/MCP tokens can grant read, write, and execute per server; enforced for both MCP and REST API v1 |
 | Other | Default host prefers IPv4 then IPv6; single SSH config auto-connects; Settings layout fix |
 
@@ -125,25 +124,6 @@ Limits and fallback:
 - The AI only returns text analysis; it never executes SSH/terminal commands and registers no tool calls
 - Set `RESOURCE_ALERT_AI_ENABLED=false` to disable it entirely
 
-## Notification relay (IPv6-only nodes)
-
-When cfsmp runs on a node with IPv6-only egress (e.g. local `wrangler dev`), some notification targets may be unreachable (typically WeCom `qyapi.weixin.qq.com`). The optional Cloudflare Worker in [relay](relay/README.md) relays them:
-
-```text
-IPv6 node → Cloudflare Workers (dual-stack egress) → notification target
-```
-
-After deployment, change the notification target URL to:
-
-```text
-https://<relay-worker>/<token>/https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=<original webhook key>
-```
-
-- The Worker only verifies the SHA-256 of the token in the first path segment and stores no plaintext token
-- Only `POST` is accepted; the target must be `https://` and its host must be in `ALLOWED_HOSTS`
-- No cfsmp code change is needed: cfsmp detects notification channels from the vendor domain in the URL
-- See [relay/README.md](relay/README.md) for deployment and full details
-
 ## Security
 
 - Agents only report metrics one way; WebSSH is a separate SSH session, not through the monitoring Agent.
@@ -152,7 +132,6 @@ https://<relay-worker>/<token>/https://qyapi.weixin.qq.com/cgi-bin/webhook/send?
 - The AI executes commands through a separate SSH exec channel. High-risk operations (deleting, rebooting/shutting down, changing passwords/permissions, writing files, network access, package management, system services, containers, firewalls, user/cron changes, or dynamic code) pause and show a confirmation card. Normal mode waits for explicit approval; Auto mode shows a 5-second countdown and approves automatically when it expires, while allowing immediate allow/deny. Switching tabs does not cancel or reset another tab's Auto countdown; closing the tab or switching back to Normal mode cancels Auto approval for that tab and leaves the request for manual decision. Catastrophic commands such as `rm -rf /` and `mkfs` are blocked in both modes.
 - High-risk detection is pattern-based, not a full sandbox; use Auto mode only when terminal output is trusted. Terminal context is sent to the model service at `AI_API_BASE` and stays only in the Durable Object memory of the current tab connection, cleared when that SSH session disconnects or the modal closes.
 - With resource alert AI analysis enabled, server names, OS, and resource metrics are sent to the model service at `AI_API_BASE`; the AI only returns text analysis and runs no commands. Set `RESOURCE_ALERT_AI_ENABLED=false` if not needed.
-- The notification relay Worker token travels in the URL path, so treat it like a password; the Worker stores only its SHA-256 hash and restricts target hosts via the allowlist.
 - The old idle auto-disconnect was reverted; sessions end on manual disconnect or closing the modal.
 
 ## Development

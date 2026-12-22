@@ -1,9 +1,0 @@
-name = "cfsm-notify-relay"
-main = "worker.js"
-compatibility_date = "2025-01-01"
-
-[vars]
-# 允许转发的目标域名（逗号分隔）
-ALLOWED_HOSTS = "qyapi.weixin.qq.com,open.feishu.cn,oapi.dingtalk.com,api.day.app,api.telegram.org"
-# 中继 token 的 SHA-256（明文 token 保存在 UT 的 /opt/cf-server-monitor-pro/.relay-token）
-RELAY_TOKEN_SHA256 = "bbea6c2a382a9945e7a18b49f2e7da96cb1e5d9a0cb63206bf38b4d8b931f051"
