@@ -34,6 +34,8 @@ A server monitoring dashboard on Cloudflare Workers: Agents report metrics one w
 | SFTP file manager | Browse, upload (≤20 MB), download (≤50 MB), create directory, rename, delete; collapsed by default |
 | Command snippets | Categories, multi-line editing, one-click send; the list shows name and category only, the full command is visible when editing |
 | AI Ops Assistant | Reads terminal output and executes commands automatically; supports Normal mode (high-risk commands wait for explicit approval) and Auto mode (a 5-second countdown auto-approves high-risk commands, with immediate allow/deny), with independent timers per tab |
+| Resource alert AI analysis | When a resource alert fires, calls the configured AI (`AI_API_BASE` / `AI_API_KEY` / `AI_MODEL`) for a short cause analysis and troubleshooting tips, and appends it to the same alert notification; only new alerts are analyzed, at most 3 servers per batch, 15 s timeout, failures never block alerts; disable with `RESOURCE_ALERT_AI_ENABLED=false` |
+| Notification relay Worker | `relay/` provides an optional Cloudflare Worker for nodes with IPv6-only egress to relay notifications (e.g. WeCom webhooks); protected by an `ALLOWED_HOSTS` allowlist and a path token; see [relay/README.md](relay/README.md) |
 | Per-server tokens | API/MCP tokens can grant read, write, and execute per server; enforced for both MCP and REST API v1 |
 | Other | Default host prefers IPv4 then IPv6; single SSH config auto-connects; Settings layout fix |
 
@@ -44,6 +46,7 @@ A server monitoring dashboard on Cloudflare Workers: Agents report metrics one w
 3. After connecting, terminal and AI Assistant are shown; SFTP and command snippets appear side by side below, collapsed by default (click the title to expand).
 4. Create tokens on the **API / MCP** page; per-server tokens require ticking read/write/execute when created.
 5. The AI Assistant requires `AI_API_BASE`, `AI_API_KEY`, and `AI_MODEL`.
+6. Resource alert AI analysis works automatically once the AI variables above are configured; set `RESOURCE_ALERT_AI_ENABLED=false` to disable it. AI is called once per new resource alert and the analysis is appended to that server's alert notification.
 
 ## Deployment
 
@@ -100,10 +103,46 @@ Point the Agent `-Url` at the HTTPS URL printed by cloudflared and use the same 
 | `AI_API_BASE` | For AI Assistant | Responses API root, e.g. `https://api.openai.com/v1` |
 | `AI_API_KEY` | For AI Assistant | Model provider API key (Secret) |
 | `AI_MODEL` | For AI Assistant | Model name, e.g. `gpt-4.1-mini` |
+| `RESOURCE_ALERT_AI_ENABLED` | No | Enabled by default; `false` disables AI analysis for resource alerts (reuses `AI_API_BASE` / `AI_API_KEY` / `AI_MODEL`) |
 | `WEBSSH_ENABLED` | No | Enabled by default; `false` disables WebSSH (`/ssh*` returns 404) |
 | `WEBSSH_SFTP_ENABLED` | No | Enabled by default; `false` disables SFTP |
 | `WEBSSH_AI_ENABLED` | No | Enabled by default; `false` hides the AI panel and rejects AI requests |
 | `WEBSSH_MCP_ENABLED` | No | Enabled by default; `false` disables WebSSH MCP tools |
+
+## Resource alert AI analysis
+
+Once `AI_API_BASE`, `AI_API_KEY`, and `AI_MODEL` are configured, when a resource alert (CPU, RAM, disk, network, or connections) triggers, cfsmp sends the following to the AI to produce a short cause analysis and troubleshooting tips, appended to the same alert notification:
+
+- Server name, OS, CPU cores, load average, and RAM/disk summary
+- Triggered rules, metrics, thresholds, current/trigger values, min/max/average
+- Window length and sample count
+
+Limits and fallback:
+
+- Only called for **new** resource alerts; recovery or repeated triggers do not call AI again
+- Multiple alerts for the same server in one batch are merged into one request; at most 3 servers are analyzed per batch
+- AI request timeout is 15 seconds; on failure, timeout, or missing AI config only a log is written and the original alert is still sent
+- The AI only returns text analysis; it never executes SSH/terminal commands and registers no tool calls
+- Set `RESOURCE_ALERT_AI_ENABLED=false` to disable it entirely
+
+## Notification relay (IPv6-only nodes)
+
+When cfsmp runs on a node with IPv6-only egress (e.g. local `wrangler dev`), some notification targets may be unreachable (typically WeCom `qyapi.weixin.qq.com`). The optional Cloudflare Worker in [relay](relay/README.md) relays them:
+
+```text
+IPv6 node → Cloudflare Workers (dual-stack egress) → notification target
+```
+
+After deployment, change the notification target URL to:
+
+```text
+https://<relay-worker>/<token>/https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=<original webhook key>
+```
+
+- The Worker only verifies the SHA-256 of the token in the first path segment and stores no plaintext token
+- Only `POST` is accepted; the target must be `https://` and its host must be in `ALLOWED_HOSTS`
+- No cfsmp code change is needed: cfsmp detects notification channels from the vendor domain in the URL
+- See [relay/README.md](relay/README.md) for deployment and full details
 
 ## Security
 
@@ -112,6 +151,8 @@ Point the Agent `-Url` at the HTTPS URL printed by cloudflared and use the same 
 - SSH credentials are AES-GCM encrypted; the host list never returns ciphertext or plaintext. Host keys use TOFU and fingerprint changes block the connection; direct TCP and Tunnel both enforce SSRF/DNS checks and restricted-port policy.
 - The AI executes commands through a separate SSH exec channel. High-risk operations (deleting, rebooting/shutting down, changing passwords/permissions, writing files, network access, package management, system services, containers, firewalls, user/cron changes, or dynamic code) pause and show a confirmation card. Normal mode waits for explicit approval; Auto mode shows a 5-second countdown and approves automatically when it expires, while allowing immediate allow/deny. Switching tabs does not cancel or reset another tab's Auto countdown; closing the tab or switching back to Normal mode cancels Auto approval for that tab and leaves the request for manual decision. Catastrophic commands such as `rm -rf /` and `mkfs` are blocked in both modes.
 - High-risk detection is pattern-based, not a full sandbox; use Auto mode only when terminal output is trusted. Terminal context is sent to the model service at `AI_API_BASE` and stays only in the Durable Object memory of the current tab connection, cleared when that SSH session disconnects or the modal closes.
+- With resource alert AI analysis enabled, server names, OS, and resource metrics are sent to the model service at `AI_API_BASE`; the AI only returns text analysis and runs no commands. Set `RESOURCE_ALERT_AI_ENABLED=false` if not needed.
+- The notification relay Worker token travels in the URL path, so treat it like a password; the Worker stores only its SHA-256 hash and restricts target hosts via the allowlist.
 - The old idle auto-disconnect was reverted; sessions end on manual disconnect or closing the modal.
 
 ## Development
