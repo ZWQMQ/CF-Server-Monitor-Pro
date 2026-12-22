@@ -10,7 +10,7 @@
   <a href="README-en.md">English</a>
 </p>
 
-[![Workers](https://img.shields.io/badge/Workers-3.0.2--dev--2-f38020?style=flat-square&logo=cloudflare&logoColor=white)](version.json)
+[![Workers](https://img.shields.io/badge/Workers-3.0.2--dev--3-f38020?style=flat-square&logo=cloudflare&logoColor=white)](version.json)
 [![GitHub Stars](https://img.shields.io/github/stars/ZWQMQ/CF-Server-Monitor-Pro?style=flat-square&logo=github)](https://github.com/ZWQMQ/CF-Server-Monitor-Pro/stargazers)
 [![GitHub Forks](https://img.shields.io/github/forks/ZWQMQ/CF-Server-Monitor-Pro?style=flat-square&logo=github)](https://github.com/ZWQMQ/CF-Server-Monitor-Pro/forks)
 [![License](https://img.shields.io/badge/License-MIT-16a34a?style=flat-square)](#原作者与许可)
@@ -36,7 +36,6 @@
 | 命令片段 | 分类、多行编辑、一键发送；列表只显示名称与分类，完整命令在编辑框查看 |
 | AI 运维助手 | 读取终端输出并自动执行命令；支持「普通模式」与「Auto 模式」：普通模式的高危命令等待人工授权；Auto 模式下高危命令显示 5 秒倒计时，结束后自动批准（可立即允许或拒绝），每个标签独立计时 |
 | 资源告警 AI 分析 | 资源负载告警触发时，调用已配置的 AI（`AI_API_BASE` / `AI_API_KEY` / `AI_MODEL`）分析原因与排查建议，并把简短结论并入同一条告警通知；仅分析新告警，单批最多 3 台服务器，15 秒超时，失败不影响原告警；可用 `RESOURCE_ALERT_AI_ENABLED=false` 关闭 |
-| 通知中继 Worker | `relay/` 提供可选的 Cloudflare Worker，供只有 IPv6 出口的节点转发通知（如企业微信 Webhook）；由 `ALLOWED_HOSTS` 白名单与路径 token 保护，详见 [relay/README.md](relay/README.md) |
 | 按服务器 Token | 创建 API/MCP Token 时可为每台服务器授予读、写、执行权限；MCP 与 REST API v1 共用校验 |
 | 其他 | 默认主机 IPv4 → IPv6；唯一 SSH 配置自动连接；设置页布局修复 |
 
@@ -126,25 +125,6 @@ cloudflared tunnel --url http://127.0.0.1:8787
 - AI 仅返回文本分析，不执行任何 SSH/终端命令，也不注册工具调用
 - 设置 `RESOURCE_ALERT_AI_ENABLED=false` 可整体关闭
 
-## 通知中继（IPv6-only 节点）
-
-cfsmp 运行在只有 IPv6 出口的机器上（例如本地 `wrangler dev`）时，部分通知目标可能无法直连（典型如企业微信 `qyapi.weixin.qq.com`）。仓库内的 [relay](relay/README.md) 提供了一个可选的 Cloudflare Worker 中继：
-
-```text
-IPv6 节点 → Cloudflare Workers（双栈出口）→ 通知目标
-```
-
-部署后把通知目标地址改为：
-
-```text
-https://<relay-worker>/<token>/https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=<原 webhook key>
-```
-
-- Worker 只校验路径第一段 token 的 SHA-256，不保存明文 token
-- 只允许 `POST`，目标必须是 `https://` 且在 `ALLOWED_HOSTS` 白名单内
-- 无需修改 cfsmp 代码：cfsmp 通过 URL 中是否包含厂商域名识别通知渠道
-- 部署方式与完整说明见 [relay/README.md](relay/README.md)
-
 ## 安全说明
 
 - Agent 只单向上报指标；WebSSH 是独立 SSH 会话，不经过监控 Agent。
@@ -153,7 +133,6 @@ https://<relay-worker>/<token>/https://qyapi.weixin.qq.com/cgi-bin/webhook/send?
 - AI 通过独立 SSH exec 通道自动执行命令：删除、重启/关机、修改密码/权限、文件写入、网络访问、软件包管理、系统服务、容器、防火墙、用户/定时任务、动态代码执行等高危操作都会先暂停并发出确认卡片。「普通模式」等待人工授权；「Auto 模式」显示 5 秒倒计时，结束后自动批准，用户也可立即允许或拒绝。切换标签不会取消或重置后台标签的 Auto 倒计时；关闭标签或主动切回普通模式会取消该标签的自动批准并转为人工处理。`rm -rf /`、`mkfs` 等灾难命令两种模式都禁止。
 - 高危识别基于规则，不是完整沙箱；使用 Auto 模式前确认终端输出可信。终端上下文会发送给 `AI_API_BASE` 对应的模型服务，仅保存在当前标签连接的 Durable Object 内存中，断开该 SSH 会话或关闭弹窗后清空。
 - 开启资源告警 AI 分析后，服务器名称、系统与资源指标会发送给 `AI_API_BASE` 对应的模型服务；AI 只返回文本分析，不执行任何命令。不需要时设 `RESOURCE_ALERT_AI_ENABLED=false`。
-- 通知中继 Worker 的 token 在 URL 路径中传输，请像密码一样保管；Worker 只保存其 SHA-256 哈希，且目标域名受白名单限制。
 - 旧版闲置自动断开逻辑已回退；会话在手动断开或关闭弹窗时结束。
 
 ## 开发
