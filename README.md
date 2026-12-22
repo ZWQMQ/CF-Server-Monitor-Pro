@@ -34,6 +34,8 @@
 | SFTP 文件管理 | 浏览、上传（≤20 MB）、下载（≤50 MB）、新建目录、重命名、删除；默认折叠 |
 | 命令片段 | 分类、多行编辑、一键发送；列表只显示名称与分类，完整命令在编辑框查看 |
 | AI 运维助手 | 读取终端输出并自动执行命令；支持「普通模式」与「Auto 模式」：普通模式的高危命令等待人工授权；Auto 模式下高危命令显示 5 秒倒计时，结束后自动批准（可立即允许或拒绝），每个标签独立计时 |
+| 资源告警 AI 分析 | 资源负载告警触发时，调用已配置的 AI（`AI_API_BASE` / `AI_API_KEY` / `AI_MODEL`）分析原因与排查建议，并把简短结论并入同一条告警通知；仅分析新告警，单批最多 3 台服务器，15 秒超时，失败不影响原告警；可用 `RESOURCE_ALERT_AI_ENABLED=false` 关闭 |
+| 通知中继 Worker | `relay/` 提供可选的 Cloudflare Worker，供只有 IPv6 出口的节点转发通知（如企业微信 Webhook）；由 `ALLOWED_HOSTS` 白名单与路径 token 保护，详见 [relay/README.md](relay/README.md) |
 | 按服务器 Token | 创建 API/MCP Token 时可为每台服务器授予读、写、执行权限；MCP 与 REST API v1 共用校验 |
 | 其他 | 默认主机 IPv4 → IPv6；唯一 SSH 配置自动连接；设置页布局修复 |
 
@@ -44,6 +46,7 @@
 3. 弹窗顶部是 SSH 会话标签栏：点击主机行的「终端」或标签栏「＋」选择已保存主机即可打开新标签；每个标签拥有独立 SSH 连接、终端、SFTP 与 AI 对话，切换标签不会断开连接。关闭标签即断开该会话；关闭整个弹窗会断开全部会话。SFTP 与命令片段在下方默认折叠，点击标题展开；命令片段发送到当前活动标签。
 4. 在「API / MCP」页面创建 Token；按服务器授权需在创建时勾选服务器的读/写/执行权限。
 5. AI 助手需要配置 `AI_API_BASE`、`AI_API_KEY`、`AI_MODEL`。
+6. 资源告警 AI 分析在配置上述 AI 变量后自动生效；如需关闭，设置 `RESOURCE_ALERT_AI_ENABLED=false`。仅新的资源负载告警会调用一次 AI，分析结果附在对应服务器的告警通知后面。
 
 ## 部署
 
@@ -100,10 +103,46 @@ cloudflared tunnel --url http://127.0.0.1:8787
 | `AI_API_BASE` | AI 助手需要 | Responses API 根地址，如 `https://api.openai.com/v1` |
 | `AI_API_KEY` | AI 助手需要 | 模型服务 API Key（Secret） |
 | `AI_MODEL` | AI 助手需要 | 模型名称，如 `gpt-4.1-mini` |
+| `RESOURCE_ALERT_AI_ENABLED` | 否 | 默认开启；`false` 时资源告警不调用 AI（复用 `AI_API_BASE` / `AI_API_KEY` / `AI_MODEL`） |
 | `WEBSSH_ENABLED` | 否 | 默认开启；`false` 时关闭 WebSSH（`/ssh*` 返回 404） |
 | `WEBSSH_SFTP_ENABLED` | 否 | 默认开启；`false` 时关闭 SFTP |
 | `WEBSSH_AI_ENABLED` | 否 | 默认开启；`false` 时隐藏 AI 面板并拒绝 AI 请求 |
 | `WEBSSH_MCP_ENABLED` | 否 | 默认开启；`false` 时关闭 WebSSH MCP 工具 |
+
+## 资源告警 AI 分析
+
+配置了 `AI_API_BASE`、`AI_API_KEY`、`AI_MODEL` 后，资源负载告警（CPU、内存、磁盘、网络、连接数）触发时，cfsmp 会把以下信息发给 AI，生成简短原因分析与排查建议，并直接附在同一条告警通知中：
+
+- 服务器名称、系统、CPU 核心、最近负载、内存/磁盘概况
+- 触发的规则、指标、阈值、当前值/触发值、最小/最大/平均值
+- 窗口长度与采样次数
+
+限制与降级：
+
+- 只在出现**新的**资源告警时调用；告警恢复或重复触发不会再次调用
+- 同一服务器一次批量告警合并为一次请求；单次最多分析 3 台服务器
+- AI 请求超时 15 秒；失败、超时或未配置 AI 时只记录日志，原告警照常发送
+- AI 仅返回文本分析，不执行任何 SSH/终端命令，也不注册工具调用
+- 设置 `RESOURCE_ALERT_AI_ENABLED=false` 可整体关闭
+
+## 通知中继（IPv6-only 节点）
+
+cfsmp 运行在只有 IPv6 出口的机器上（例如本地 `wrangler dev`）时，部分通知目标可能无法直连（典型如企业微信 `qyapi.weixin.qq.com`）。仓库内的 [relay](relay/README.md) 提供了一个可选的 Cloudflare Worker 中继：
+
+```text
+IPv6 节点 → Cloudflare Workers（双栈出口）→ 通知目标
+```
+
+部署后把通知目标地址改为：
+
+```text
+https://<relay-worker>/<token>/https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=<原 webhook key>
+```
+
+- Worker 只校验路径第一段 token 的 SHA-256，不保存明文 token
+- 只允许 `POST`，目标必须是 `https://` 且在 `ALLOWED_HOSTS` 白名单内
+- 无需修改 cfsmp 代码：cfsmp 通过 URL 中是否包含厂商域名识别通知渠道
+- 部署方式与完整说明见 [relay/README.md](relay/README.md)
 
 ## 安全说明
 
@@ -112,6 +151,8 @@ cloudflared tunnel --url http://127.0.0.1:8787
 - SSH 凭据使用 AES-GCM 加密；主机列表不返回密文或明文。首次连接采用 TOFU，指纹变化即阻断；直连与 Tunnel 均有 SSRF/DNS 检查与受限端口策略。
 - AI 通过独立 SSH exec 通道自动执行命令：删除、重启/关机、修改密码/权限、文件写入、网络访问、软件包管理、系统服务、容器、防火墙、用户/定时任务、动态代码执行等高危操作都会先暂停并发出确认卡片。「普通模式」等待人工授权；「Auto 模式」显示 5 秒倒计时，结束后自动批准，用户也可立即允许或拒绝。切换标签不会取消或重置后台标签的 Auto 倒计时；关闭标签或主动切回普通模式会取消该标签的自动批准并转为人工处理。`rm -rf /`、`mkfs` 等灾难命令两种模式都禁止。
 - 高危识别基于规则，不是完整沙箱；使用 Auto 模式前确认终端输出可信。终端上下文会发送给 `AI_API_BASE` 对应的模型服务，仅保存在当前标签连接的 Durable Object 内存中，断开该 SSH 会话或关闭弹窗后清空。
+- 开启资源告警 AI 分析后，服务器名称、系统与资源指标会发送给 `AI_API_BASE` 对应的模型服务；AI 只返回文本分析，不执行任何命令。不需要时设 `RESOURCE_ALERT_AI_ENABLED=false`。
+- 通知中继 Worker 的 token 在 URL 路径中传输，请像密码一样保管；Worker 只保存其 SHA-256 哈希，且目标域名受白名单限制。
 - 旧版闲置自动断开逻辑已回退；会话在手动断开或关闭弹窗时结束。
 
 ## 开发
