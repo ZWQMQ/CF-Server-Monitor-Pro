@@ -1,6 +1,6 @@
 # WebSSH 扩展
 
-本仓库是独立维护的 **CF-Server-Monitor-Pro**，基于 [huilang-me/CF-Server-Monitor](https://github.com/huilang-me/CF-Server-Monitor)（2.8.8 Beta3）。
+本仓库是独立维护的 **CF-Server-Monitor-Pro**，基于 [huilang-me/CF-Server-Monitor](https://github.com/huilang-me/CF-Server-Monitor)（2.8.8 Beta4）。
 在保留上游监控/告警/MCP 等功能的基础上新增 WebSSH 能力；SSH 协议栈移植自
 [newbietan/CloudSSH](https://github.com/newbietan/CloudSSH)（原作者 TanXin [@newbietan](https://github.com/newbietan)，Apache-2.0；完整许可与归属声明保留在 `src/webssh/engine/CLOUDSSH-LICENSE` / `CLOUDSSH-NOTICE`）。
 所有新增逻辑尽量收敛在独立文件，不改动上游监控、通知、MCP 等业务逻辑。
