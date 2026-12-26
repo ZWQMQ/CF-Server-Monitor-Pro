@@ -1,6 +1,6 @@
 {
   "name": "cf-server-monitor-pro",
-  "version": "3.0.2-dev-3",
+  "version": "3.0.2-dev-4",
   "description": "Cloudflare Workers Server Monitor - 多服务器监控探针",
   "type": "module",
   "scripts": {

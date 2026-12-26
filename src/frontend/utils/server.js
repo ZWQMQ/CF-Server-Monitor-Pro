@@ -3,16 +3,16 @@ export function isDisabledProbeMetric(value) {
 }
 
 export const BILLING_CYCLES = Object.freeze([
-  { value: 'month', months: 1, labelZh: '月', labelEn: 'Monthly', shortLabelZh: '月', shortLabelEn: 'M', labelEs: 'Mensual', shortLabelEs: 'mes', labelZhTw: '月', shortLabelZhTw: '月' },
   { value: 'week', days: 7, labelZh: '周', labelEn: 'Weekly', shortLabelZh: '周', shortLabelEn: 'W', labelEs: 'Semanal', shortLabelEs: 'sem', labelZhTw: '週', shortLabelZhTw: '週' },
-  { value: 'thirty_days', days: 30, labelZh: '30天', labelEn: '30 days', shortLabelZh: '30天', shortLabelEn: '30D', labelEs: '30 días', shortLabelEs: '30d', labelZhTw: '30天', shortLabelZhTw: '30天' },
+  { value: 'month', months: 1, labelZh: '月', labelEn: 'Monthly', shortLabelZh: '月', shortLabelEn: 'M', labelEs: 'Mensual', shortLabelEs: 'mes', labelZhTw: '月', shortLabelZhTw: '月' },
   { value: 'quarter', months: 3, labelZh: '季', labelEn: 'Quarterly', shortLabelZh: '季', shortLabelEn: 'Q', labelEs: 'Trimestral', shortLabelEs: 'trim', labelZhTw: '季', shortLabelZhTw: '季' },
   { value: 'half_year', months: 6, labelZh: '半年', labelEn: 'Half-yearly', shortLabelZh: '半年', shortLabelEn: 'HY', labelEs: 'Semestral', shortLabelEs: 'sem', labelZhTw: '半年', shortLabelZhTw: '半年' },
   { value: 'year', months: 12, labelZh: '年', labelEn: 'Yearly', shortLabelZh: '年', shortLabelEn: 'Y', labelEs: 'Anual', shortLabelEs: 'año', labelZhTw: '年', shortLabelZhTw: '年' },
   { value: 'two_years', months: 24, labelZh: '两年', labelEn: 'Two years', shortLabelZh: '2年', shortLabelEn: '2Y', labelEs: 'Dos años', shortLabelEs: '2 años', labelZhTw: '兩年', shortLabelZhTw: '2年' },
   { value: 'three_years', months: 36, labelZh: '三年', labelEn: 'Three years', shortLabelZh: '3年', shortLabelEn: '3Y', labelEs: 'Tres años', shortLabelEs: '3 años', labelZhTw: '三年', shortLabelZhTw: '3年' },
   { value: 'four_years', months: 48, labelZh: '四年', labelEn: 'Four years', shortLabelZh: '4年', shortLabelEn: '4Y', labelEs: 'Cuatro años', shortLabelEs: '4 años', labelZhTw: '四年', shortLabelZhTw: '4年' },
-  { value: 'five_years', months: 60, labelZh: '五年', labelEn: 'Five years', shortLabelZh: '5年', shortLabelEn: '5Y', labelEs: 'Cinco años', shortLabelEs: '5 años', labelZhTw: '五年', shortLabelZhTw: '5年' }
+  { value: 'five_years', months: 60, labelZh: '五年', labelEn: 'Five years', shortLabelZh: '5年', shortLabelEn: '5Y', labelEs: 'Cinco años', shortLabelEs: '5 años', labelZhTw: '五年', shortLabelZhTw: '5年' },
+  { value: 'thirty_days', days: 30, labelZh: '30天', labelEn: '30 days', shortLabelZh: '30天', shortLabelEn: '30D', labelEs: '30 días', shortLabelEs: '30d', labelZhTw: '30天', shortLabelZhTw: '30天' }
 ]);
 
 export const CURRENCY_OPTIONS = Object.freeze([
@@ -185,7 +185,7 @@ export function normalizeBillingCycle(value) {
 
 export function getBillingCycleOption(value) {
   const normalized = normalizeBillingCycle(value);
-  return BILLING_CYCLES.find(item => item.value === normalized) || BILLING_CYCLES[0];
+  return BILLING_CYCLES.find(item => item.value === normalized) || BILLING_CYCLES.find(item => item.value === 'month');
 }
 
 export function isEnabledFlag(value) {
